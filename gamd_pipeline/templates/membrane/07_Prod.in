@@ -1,0 +1,14 @@
+ NPT @PROD_NS@ ns equilibration, 2 fs, no restraints (run in segments by run_MD.sh); @BARO_TEXT@ barostat
+ &cntrl
+   imin=0, ntx=5, irest=1,
+   ntc=2, ntf=2, tol=0.0000001,
+   nstlim=@NSTLIM_PROD@, ntt=3, gamma_ln=1.0,
+   temp0=@TEMP@,
+   ntpr=5000, ntwr=500000, ntwx=@NTWX_PROD@,
+   dt=0.002, ig=-1,
+   ntb=2, cut=@CUT@, ioutfm=1, ntxo=2,
+   ntp=3, csurften=3, gamma_ten=0.0, ninterface=2,@BAROSTAT@
+ /
+ &ewald
+  skinnb=3.0,
+ /

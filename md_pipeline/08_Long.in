@@ -1,0 +1,11 @@
+ NPT 500 ns production, 4 fs with HMR topology (run in segments by run_MD.sh); isotropic, Monte Carlo barostat
+ &cntrl
+   imin=0, ntx=5, irest=1,
+   ntc=2, ntf=2, tol=0.0000001,
+   nstlim=125000000, ntt=3, gamma_ln=2.0,
+   temp0=310.0,
+   ntpr=2500, ntwr=250000, ntwx=25000,
+   dt=0.004, ig=-1,
+   ntb=2, cut=10.0, ioutfm=1, ntxo=2,
+   ntp=1, barostat=2,
+ /

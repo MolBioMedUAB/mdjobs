@@ -1,0 +1,7 @@
+# usage (inside a replica folder): cpptraj -p ../alox5_sol.parm7 -i ../analysis/image.trajin
+# autoimage keeps the solute whole and centred (works for truncated-octahedral and rectangular boxes)
+trajin 07_Prod_*.nc
+trajin 08_Long_*.nc
+autoimage anchor :1-673@CA
+trajout image.nc netcdf
+run

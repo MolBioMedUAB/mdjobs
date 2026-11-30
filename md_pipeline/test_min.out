@@ -1,0 +1,303 @@
+
+          -------------------------------------------------------
+          Amber 26 SANDER                              2026
+          -------------------------------------------------------
+
+| Run on 11/16/2026 at 19:56:31
+
+|   Executable path: sander
+| Working directory: /Users/mikicanyelles/.claude-science/orgs/8cd945e7-09dc-4adf-80a8-37a6d7b7c8f2/workspaces/0632ab04-2699-46ae-9339-f303f13cf5d3/build/md
+|          Hostname: Unknown
+  [-O]verwriting output
+
+File Assignments:
+|  MDIN: test_min.in                                                           
+| MDOUT: test_min.out                                                          
+|INPCRD: alox5_sol.rst7                                                        
+|  PARM: alox5_sol.parm7                                                       
+|RESTRT: test_min.rst7                                                         
+|  REFC: alox5_sol.rst7                                                        
+| MDVEL: mdvel                                                                 
+| MDFRC: mdfrc                                                                 
+|  MDEN: mden                                                                  
+| MDCRD: mdcrd                                                                 
+|MDINFO: mdinfo                                                                
+|  MTMD: mtmd                                                                  
+|INPDIP: inpdip                                                                
+|RSTDIP: rstdip                                                                
+|INPTRA: inptraj                                                               
+
+
+ Here is the input file:
+
+minimize 1: CPU pmemd, solute heavy atoms restrained 5 kcal/mol/A2 (residues 1-677, no hydrogens); water, ions and hydrogens relax
+ &cntrl                                                                        
+  imin=1,maxcyc=300,ncyc=150,                                                  
+  ntb=1,ntp=0,                                                                 
+  ntf=1,ntc=1,                                                                 
+  ntpr=50,                                                                     
+  ntwr=2000,                                                                   
+  cut=10.0,                                                                    
+  ntr=1, restraint_wt=5.0, restraintmask=':1-677 & !@H=',                      
+ /                                                                             
+
+--------------------------------------------------------------------------------
+   1.  RESOURCE   USE: 
+--------------------------------------------------------------------------------
+
+| Flags:                                                                        
+ getting new box info from bottom of inpcrd
+|  INFO: Old style inpcrd file read
+
+| peek_ewald_inpcrd: Box info found
+|Largest sphere to fit in unit cell has radius =    47.931
+| New format PARM file being parsed.
+| Version =    1.000 Date = 11/16/26 Time = 19:54:43
+ NATOM  =  147081 NTYPES =      21 NBONH =  107388 MBONA  =   39644
+ NTHETH =   12262 MTHETA =    7676 NPHIH =   24864 MPHIA  =   24250
+ NHPARM =       0 NPARM  =       0 NNB   =  298530 NRES   =   34873
+ NBONA  =   39644 NTHETA =    7676 NPHIA =   24250 NUMBND =      95
+ NUMANG =     233 NPTRA  =     205 NATYP =      48 NPHB   =       0
+ IFBOX  =       2 NMXRS  =      24 IFCAP =       0 NEXTRA =   34000
+ NCOPY  =       0
+
+| CMAP information read from topology file: 
+
+|     Memory Use     Allocated
+|     Real            13101684
+|     Hollerith         476118
+|     Integer          6305687
+|     Max Pairs      101662387
+|     nblistReal       1764972
+|     nblist Int       4882087
+|       Total           558826 kbytes
+
+| Note: 1-4 EEL scale factors are being read from the topology file.
+
+| Note: 1-4 VDW scale factors are being read from the topology file.
+| Duplicated    0 dihedrals
+| Duplicated    0 dihedrals
+|CMAP: Reticulating splines.
+
+     BOX TYPE: TRUNCATED OCTAHEDRON
+
+--------------------------------------------------------------------------------
+   2.  CONTROL  DATA  FOR  THE  RUN
+--------------------------------------------------------------------------------
+
+default_name                                                                    
+
+General flags:
+     imin    =       1, nmropt  =       0
+
+Nature and format of input:
+     ntx     =       1, irest   =       0, ntrx    =       1
+
+Nature and format of output:
+     ntxo    =       2, ntpr    =      50, ntrx    =       1, ntwr    =    2000
+     iwrap   =       0, ntwx    =       0, ntwv    =       0, ntwe    =       0
+     ioutfm  =       1, ntwprt  =       0, idecomp =       0, rbornstat=      0
+
+Potential function:
+     ntf     =       1, ntb     =       1, igb     =       0, nsnb    =      25
+     ipol    =       0, gbsa    =       0, iesp    =       0
+     dielc   =   1.00000, cut     =  10.00000, intdiel =   1.00000
+
+Frozen or restrained atoms:
+     ibelly  =       0, ntr     =       1
+     restraint_wt =   5.00000
+
+Energy minimization:
+     maxcyc  =     300, ncyc    =     150, ntmin   =       1
+     dx0     =   0.01000, drms    =   0.00010
+
+Extra-points options:
+     frameon =       1, chngmask=       1
+
+Ewald parameters:
+     verbose =       0, ew_type =       0, nbflag  =       1, use_pme =       1
+     vdwmeth =       1, eedmeth =       1, netfrc  =       0
+     Box X =  117.407   Box Y =  117.407   Box Z =  117.407
+     Alpha =  109.471   Beta  =  109.471   Gamma =  109.471
+     NFFT1 =  120       NFFT2 =  120       NFFT3 =  120
+     Cutoff=   10.000   Tol   =0.100E-04
+     Ewald Coefficient =  0.27511
+     Interpolation order =    4
+
+    LOADING THE CONSTRAINED ATOMS AS GROUPS
+
+
+   5.  REFERENCE ATOM COORDINATES
+
+  defa
+     Mask :1-677 & !@H=; matches  5497 atoms
+|      EXTRA_PTS, trim_bonds: num bonds BEFORE trim =107388     0
+|      EXTRA_PTS, trim_bonds: num bonds AFTER  trim =107388     0
+|      EXTRA_PTS, trim_bonds: num bonds BEFORE trim = 39644     0
+|      EXTRA_PTS, trim_bonds: num bonds AFTER  trim =  5644     0
+|      EXTRA_PTS, trim_theta: num angle BEFORE trim = 12262     0
+|      EXTRA_PTS, trim_theta: num angle AFTER  trim = 12262     0
+|      EXTRA_PTS, trim_theta: num angle BEFORE trim =  7676     0
+|      EXTRA_PTS, trim_theta: num angle AFTER  trim =  7676     0
+|      EXTRA_PTS, trim_phi:  num diheds BEFORE trim = 24864     0
+|      EXTRA_PTS, trim_phi:  num diheds AFTER  trim = 24864     0
+|      EXTRA_PTS, trim_phi:  num diheds BEFORE trim = 24250     0
+|      EXTRA_PTS, trim_phi:  num diheds AFTER  trim = 24250     0
+
+--------------------------------------------------------------------------------
+   3.  ATOMIC COORDINATES AND VELOCITIES
+--------------------------------------------------------------------------------
+
+default_name                                                                    
+ begin time read from input coords =     0.000 ps
+
+ Number of triangulated 3-point waters found:    34000
+
+     Sum of charges from parm topology file =  -0.15841375
+     Assuming uniform neutralizing plasma
+
+--------------------------------------------------------------------------------
+   4.  RESULTS
+--------------------------------------------------------------------------------
+
+ ---------------------------------------------------
+ APPROXIMATING switch and d/dx switch using CUBIC SPLINE INTERPOLATION
+ using   5000.0 points per unit in tabled values
+ TESTING RELATIVE ERROR over r ranging from 0.0 to cutoff
+| CHECK switch(x): max rel err =   0.3338E-14   at   2.509280
+| CHECK d/dx switch(x): max rel err =   0.8155E-11   at   2.730040
+ ---------------------------------------------------
+| Local SIZE OF NONBOND LIST =   63273848
+| TOTAL SIZE OF NONBOND LIST =   63273848
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+      1      -3.5242E+05     2.8033E+02     4.1918E+04     O      123798
+
+ BOND    =     1129.1627  ANGLE   =     2035.2223  DIHED      =     2701.9076
+ VDWAALS =   101136.7554  EEL     =  -490945.0216  HBOND      =        0.0000
+ 1-4 VDW =     2838.4882  1-4 EEL =    28047.4588  RESTRAINT  =        0.0000
+ CMAP    =      631.8173
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+     50      -5.2956E+05     6.1666E+00     1.0298E+03     C       10863
+
+ BOND    =    75584.2747  ANGLE   =     1239.1997  DIHED      =     2724.1412
+ VDWAALS =    49485.3682  EEL     =  -689287.4871  HBOND      =        0.0000
+ 1-4 VDW =     2472.3113  1-4 EEL =    27524.2641  RESTRAINT  =       74.1785
+ CMAP    =      624.7724
+ EAMBER  =  -529633.1554
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+    100      -5.5137E+05     3.5507E+00     1.1090E+03     C       10863
+
+ BOND    =    78966.2420  ANGLE   =     1405.4457  DIHED      =     2748.4761
+ VDWAALS =    57198.8598  EEL     =  -722263.9117  HBOND      =        0.0000
+ 1-4 VDW =     2387.2097  1-4 EEL =    27400.1006  RESTRAINT  =      157.4295
+ CMAP    =      626.4003
+ EAMBER  =  -551531.1774
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+    150      -5.6111E+05     7.2674E-01     9.7848E+01     C       10863
+
+ BOND    =    81790.3319  ANGLE   =     1281.5318  DIHED      =     2735.4480
+ VDWAALS =    63329.5610  EEL     =  -740763.7703  HBOND      =        0.0000
+ 1-4 VDW =     2341.0358  1-4 EEL =    27351.7642  RESTRAINT  =      199.6652
+ CMAP    =      625.1762
+ EAMBER  =  -561308.9212
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+    200      -5.8295E+05     1.3461E+00     2.1470E+02     C       10863
+
+ BOND    =    93805.6655  ANGLE   =     1380.8409  DIHED      =     2759.1469
+ VDWAALS =    88008.8904  EEL     =  -799506.3237  HBOND      =        0.0000
+ 1-4 VDW =     2296.6373  1-4 EEL =    27277.9778  RESTRAINT  =      404.8467
+ CMAP    =      618.6384
+ EAMBER  =  -583358.5265
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+    250      -5.8980E+05     1.1580E+00     2.7122E+02     C       10863
+
+ BOND    =    97226.6910  ANGLE   =     1407.9582  DIHED      =     2748.6777
+ VDWAALS =    93722.3211  EEL     =  -815541.1290  HBOND      =        0.0000
+ 1-4 VDW =     2298.3858  1-4 EEL =    27295.7528  RESTRAINT  =      420.3151
+ CMAP    =      618.2471
+ EAMBER  =  -590223.0953
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+    300      -5.9403E+05     9.0661E-01     1.9957E+02     H1     121959
+
+ BOND    =    99687.8077  ANGLE   =     1394.5346  DIHED      =     2743.8210
+ VDWAALS =    98600.3761  EEL     =  -827102.3528  HBOND      =        0.0000
+ 1-4 VDW =     2298.0389  1-4 EEL =    27292.6560  RESTRAINT  =      436.1087
+ CMAP    =      618.2608
+ EAMBER  =  -594466.8577
+
+
+  Maximum number of minimization cycles reached.
+
+
+                    FINAL RESULTS
+
+
+
+   NSTEP       ENERGY          RMS            GMAX         NAME    NUMBER
+    300      -5.9403E+05     9.0661E-01     1.9957E+02     H1     121959
+
+ BOND    =    99687.8077  ANGLE   =     1394.5346  DIHED      =     2743.8210
+ VDWAALS =    98600.3761  EEL     =  -827102.3528  HBOND      =        0.0000
+ 1-4 VDW =     2298.0389  1-4 EEL =    27292.6560  RESTRAINT  =      436.1087
+ CMAP    =      618.2608
+ EAMBER  =  -594466.8577
+
+--------------------------------------------------------------------------------
+   5.  TIMINGS
+--------------------------------------------------------------------------------
+
+|    Read coords time           0.05 ( 0.03% of Total)
+|                Build the list             9.14 (99.66% of List )
+|                Other                      0.03 ( 0.34% of List )
+|             List time                  9.17 ( 5.01% of Nonbo)
+|                   Short_ene time           155.21 (99.77% of Direc)
+|                   Other                      0.36 ( 0.23% of Direc)
+|                Direct Ewald time        155.57 (89.57% of Ewald)
+|                Adjust Ewald time          0.59 ( 0.34% of Ewald)
+|                   Fill Bspline coeffs        0.59 ( 3.43% of Recip)
+|                   Fill charge grid           3.03 (17.73% of Recip)
+|                   Scalar sum                 4.68 (27.42% of Recip)
+|                   Grad sum                   3.78 (22.13% of Recip)
+|                   FFT time                   5.00 (29.28% of Recip)
+|                Recip Ewald time          17.08 ( 9.83% of Ewald)
+|                Virial junk                0.05 ( 0.03% of Ewald)
+|                Other                      0.40 ( 0.23% of Ewald)
+|             Ewald time               173.69 (94.99% of Nonbo)
+|          Nonbond force            182.86 (99.44% of Force)
+|          Bond/Angle/Dihedral        1.02 ( 0.56% of Force)
+|       Force time               183.90 (100.0% of Runmd)
+|    Runmd Time               183.90 (99.45% of Total)
+|    Other                      0.97 ( 0.52% of Total)
+| Total time               184.91 (100.0% of ALL  )
+
+| Number of list builds   :         10
+
+| Highest rstack allocated:    7587769
+| Highest istack allocated:     147081
+|           Job began  at 19:56:31.181  on 11/16/2026
+|           Setup done at 19:56:32.023  on 11/16/2026
+|           Run   done at 19:59:36.094  on 11/16/2026
+|     wallclock() was called   11468 times
+
+|3D-RISM memory allocation summary
+|Type          Maximum        Current   
+|Integer       0.00000 GB     0.00000 GB
+|Real          0.00000 GB     0.00000 GB
+|Logical       0.00000 GB     0.00000 GB
+|Character     0.00000 GB     0.00000 GB
+|---------------------------------------
+|Total         0.00000 GB     0.00000 GB

@@ -1,0 +1,5 @@
+# needs image.nc; writes the solute-only trajectory that matches ../alox5_sol_dry.parm7 (residues 1-677)
+trajin image.nc
+strip :678-34873
+trajout dry.nc netcdf
+run

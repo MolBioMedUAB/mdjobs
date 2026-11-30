@@ -1,0 +1,5 @@
+# needs image.nc; reference = end of the second minimisation
+reference 02_Min2.rst7 [ref]
+trajin image.nc
+rmsd CA_all :1-673@CA ref [ref] out prot_rmsd.dat
+run

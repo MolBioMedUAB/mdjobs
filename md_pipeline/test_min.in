@@ -1,0 +1,10 @@
+minimize 1: CPU pmemd, solute heavy atoms restrained 5 kcal/mol/A2 (residues 1-677, no hydrogens); water, ions and hydrogens relax
+ &cntrl
+  imin=1,maxcyc=300,ncyc=150,
+  ntb=1,ntp=0,
+  ntf=1,ntc=1,
+  ntpr=50,
+  ntwr=2000,
+  cut=10.0,
+  ntr=1, restraint_wt=5.0, restraintmask=':1-677 & !@H=',
+ /

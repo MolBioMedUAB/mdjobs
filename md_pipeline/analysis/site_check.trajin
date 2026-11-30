@@ -1,0 +1,7 @@
+# needs image.nc
+reference 02_Min2.rst7 [ref]
+trajin image.nc
+rms fitprot :1-673@CA ref [ref]
+distance fe_ile_O :673@O :674@FE out site_distances.dat
+distance fe_asn_OD1 :554@OD1 :674@FE out site_distances.dat
+run

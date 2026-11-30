@@ -1,0 +1,9 @@
+# raw (unimaged) trajectories. box.dat = box edges; volume.dat = box volume (density check); radgyr.dat = radius of gyration of the protein CA atoms;
+# min_image.dat = closest distance between the protein CA atoms and their own periodic images (must stay well above the cutoff of 10.0 A; every 10th frame, it is slow)
+trajin 07_Prod_*.nc 1 last 10
+trajin 08_Long_*.nc 1 last 10
+vector Box box out box.dat
+volume Vol out volume.dat
+radgyr Rg :1-673@CA out radgyr.dat
+minimage MinImg :1-673@CA :1-673@CA out min_image.dat
+run

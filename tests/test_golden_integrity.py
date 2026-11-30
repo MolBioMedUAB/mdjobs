@@ -100,3 +100,19 @@ def test_tolerant_comparison_allows_only_the_last_digit(cap, golden, new, ok):
 def test_only_gamd_reweight_is_tolerant(cap):
     assert cap.same("gamd_reweight", b"1.23456", b"1.23457")
     assert not cap.same("check_equil", b"1.23456", b"1.23457")
+
+
+def test_stored_stderr_does_not_depend_on_the_checkout(cap):
+    for f in GOLD.glob("*/*/stderr.txt"):
+        text = f.read_text()
+        assert str(cap.REPO) not in text and "site-packages" not in text and "Traceback" not in text, f
+
+
+def test_portable_stderr(cap):
+    trace = (
+        'Traceback (most recent call last):\n  File "/x/y.py", line 3, in <module>\n    f()\n    ^^^\nStopIteration\n'
+    )
+    assert cap.portable_stderr(trace) == "StopIteration\n"
+    warning = "/a/numpy/x.py:19: RuntimeWarning: Degrees of freedom <= 0 for slice.\n  var = nanvar(a)\n"
+    assert cap.portable_stderr(warning) == "RuntimeWarning: Degrees of freedom <= 0 for slice.\n"
+    assert cap.portable_stderr("[warn] uses barostat=2\n") == "[warn] uses barostat=2\n"

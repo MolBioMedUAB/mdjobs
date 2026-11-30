@@ -586,6 +586,34 @@ def _run(step: Step, cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run(argv, cwd=cwd, env=_env(step.env, step.tool), capture_output=True, text=True)
 
 
+_TRACE_FILE = re.compile(r'^\s*File ".*", line \d+')
+_WARNING = re.compile(r"^.*?:\d+: (\w*Warning: .*)$")
+
+
+def portable_stderr(text: str) -> str:
+    """stderr without what depends on where and with which Python/numpy the capture ran: a traceback is reduced to its last
+    line (the exception), a warning to "Category: message". Script messages are kept as they are."""
+    lines = text.splitlines()
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("Traceback (most recent call last):"):
+            i += 1
+            while i < len(lines) and (lines[i].startswith(" ") or _TRACE_FILE.match(lines[i])):
+                i += 1
+            if i < len(lines):
+                out.append(lines[i])
+        elif _WARNING.match(line):
+            out.append(_WARNING.match(line).group(1))
+            if i + 1 < len(lines) and lines[i + 1].startswith("  "):
+                i += 1  # the quoted source line of the warning
+        else:
+            out.append(line)
+        i += 1
+    return "".join(f"{x}\n" for x in out)
+
+
 def run_case(case: Case) -> dict:
     with tempfile.TemporaryDirectory(prefix="golden-") as tmp:
         cwd = Path(tmp)
@@ -605,7 +633,7 @@ def run_case(case: Case) -> dict:
             for p in sorted(cwd.glob(pat)):
                 if p.is_file():
                     files[p.relative_to(cwd).as_posix()] = p.read_bytes()
-        return {"exit": r.returncode, "stdout": r.stdout, "stderr": r.stderr, "files": files}
+        return {"exit": r.returncode, "stdout": r.stdout, "stderr": portable_stderr(r.stderr), "files": files}
 
 
 def sha(b: bytes) -> str:

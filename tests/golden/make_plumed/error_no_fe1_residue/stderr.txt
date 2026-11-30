@@ -1,5 +1,1 @@
-Traceback (most recent call last):
-  File "/Users/mikicanyelles/Documents/MolBioMed/ALOX5/claude/mdjobs/opes_pipeline/make_plumed.py", line 47, in <module>
-    n_prot = next(s - 1 for s, rn, rname, an, *_ in atoms if rname == 'FE1')
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 StopIteration

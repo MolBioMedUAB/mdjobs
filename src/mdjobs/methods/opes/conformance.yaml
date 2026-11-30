@@ -1,0 +1,14 @@
+# Hints for the generic conformance tests. `quick` is applied to the example before it is built and run (tiny but complete).
+example: opes_full_2d.yaml
+quick:
+  stages.em1_steps: 20
+  stages.em2_steps: 20
+  stages.heat_ps: 1
+  stages.dens_ps: 1
+  stages.ca_ps: 1
+  stages.equil_ns: 0.004
+  stages.unbiased_ns: 0.004
+  prod.ns: 0.008
+  prod.save_ps: 1
+identity_mutation: {path: opes.barrier_kj, value: 80.0}
+length_mutation: {path: prod.ns, factor: 2}

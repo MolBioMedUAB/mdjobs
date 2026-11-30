@@ -24,6 +24,15 @@ def _clean_env(monkeypatch):
         "MOCK_FAIL_STAGE",
         "MOCK_BLOWUP_STAGE",
         "MOCK_RELAX_NS",
+        "MOCK_SIGNAL_PARENT",
+        "MOCK_PARTIAL_GRO",
+        "MOCK_GROMPP_NET_CHARGE",
+        "MOCK_GROMPP_WARN",
+        "MOCK_GMX_NO_PLUMED",
+        "MOCK_GMX_GLIBCXX",
+        "LIBSEARCH",
+        "SLURM_CPUS_PER_TASK",
+        "OMP_NUM_THREADS",
     ):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("HOME", str(Path(os.environ.get("TMPDIR", "/tmp")) / "mdjobs-test-home-does-not-exist"))

@@ -9,8 +9,9 @@ from .base import EngineAdapter
 
 _ADAPTERS: dict[str, str] = {
     "amber": "mdjobs.engines.amber:AmberAdapter",
+    "gromacs": "mdjobs.engines.gromacs:GromacsAdapter",
     "mock": "mdjobs.engines.mock:MockAdapter",
-}  # gromacs is added in M3
+}
 
 
 def adapter_names() -> list[str]:

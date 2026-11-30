@@ -1,0 +1,21 @@
+# 1D OPES-explore started from the end of the unbiased run of another folder (was setup_helix_cv_run.sh): production only.
+# source_run/ is a placeholder; point start.from_dir at a finished run (a legacy folder or an mdjobs job directory).
+schema: 1
+name: example_opes_from_state_1d_rep2
+method: opes
+replica: 2
+workdir: "{home}/md/example/opes_1d/rep{replica}"
+system:
+  top: example.top
+  gro: example.gro
+  ndx: example.ndx
+start:
+  mode: from_state
+  from_dir: source_run           # needs <prefix>.gro, <prefix>.cpt, plumed_variant.txt (and mdp/ for mdp_from: source)
+  prefix: unbiased
+  mdp_from: source               # source = the production mdp of that run; package = the one shipped with mdjobs
+prod: {ns: 200, save_ps: 20, seed: auto, maxh: machine}
+opes:
+  cv1: {residues: 2-13}
+  barrier_kj: 100
+  ee_residues: 2-13

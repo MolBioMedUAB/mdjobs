@@ -1,0 +1,37 @@
+# 2D OPES-explore on the helicity of two stretches, from the energy minimisation to production (one job = one replica).
+# Every value shown is the legacy default except the CV ranges and barrier, which fit the placeholder system here.
+# The system files are tiny placeholders: point system.top / gro / ndx at your model.
+schema: 1
+name: example_opes_full_2d_rep1
+method: opes
+replica: 1                       # production ld-seed = replica*100000 + 1 (prod.seed: auto)
+workdir: "{home}/md/example/opes_full_2d/rep{replica}"
+system:
+  top: example.top               # self-contained (no #include of local .itp files)
+  gro: example.gro
+  ndx: example.ndx               # must contain System and Solute
+  protein_atoms: auto            # auto = atoms before the first residue named protein_end_resname
+  protein_end_resname: FE1
+  allowed_grompp_warnings: [net_charge]
+md: {temp_k: 310.0}
+start: {mode: full}              # em1 -> em2 -> heat -> density -> calpha -> equil -> unbiased -> prod
+stages: {em1_steps: 3000, em2_steps: 10000, heat_ps: 100, dens_ps: 500, ca_ps: 1000, equil_ns: 5, unbiased_ns: 50}
+prod: {ns: 200, save_ps: 20, seed: auto, maxh: machine}
+opes:
+  cv1: {residues: 2-7}
+  cv2: {residues: 8-13}          # omit for 1D
+  barrier_kj: 100
+  pace: 500
+  sigma_min: 0.1
+  r0_nm: 0.08
+  colvar_stride: 500
+  state_stride: 5000
+  ee_residues: 2-13
+  monitor_ranges: [2-13]         # printed only, never biased
+  monitor_windows: 2-13
+engine: {plumed_num_threads: 1, gpu_flags: "-nb gpu -pme gpu", maxwarn: 0}
+staging: {results_to: home}
+site_report:                     # optional: distances printed after each stage (was fe_report.py)
+  centre: {resname: FE1}
+  partners: [[HD1, NE2], [HD2, NE2], [HD3, NE2], [AN1, OD1], [IE1, O], [WT1, OW]]
+slurm: {time: "24:00:00", cpus_per_task: 8, gpus: 1, partition: null}

@@ -120,7 +120,11 @@ def test_run_smoke_flag(env):
 
 def test_machine_command_and_check(env, tmp_path):
     r = runner.invoke(app, ["machine"])
-    assert r.exit_code == 0 and "machine: testbox" in r.output and "capabilities: amber, mock" in r.output
+    assert (
+        r.exit_code == 0
+        and "machine: testbox" in r.output
+        and "capabilities: amber, gromacs, gromacs_plumed, mock" in r.output
+    )
     r = runner.invoke(app, ["machine", "--check"])
     assert r.exit_code == 1 and "MISSING" in r.output  # testbox' venv path does not exist
     (env / "home").mkdir()

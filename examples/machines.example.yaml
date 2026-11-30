@@ -12,6 +12,7 @@ testbox:
     amber:
       pmemd_cpu: "{python} {repo}/tests/mocks/mock_pmemd.py --device cpu"
       pmemd_gpu: "{python} {repo}/tests/mocks/mock_pmemd.py --device gpu"
+    gromacs: {plumed: true}              # the tests set gmx to tests/mocks/mock_gmx.py
   maxh: 8000
 
 mirfakts:

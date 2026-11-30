@@ -209,3 +209,29 @@ Fixed, each checked first, with a regression test:
 - `build --force` over another identity was refused when the old run had other GaMD boost settings, although `--force` moves that
   run aside.
 - cpptraj lookup was not the legacy order (PATH before `$AMBERHOME/bin`).
+
+## M3 — OPES on GROMACS + PLUMED (implemented overnight, 2026-11-30/12-01)
+
+| area | files |
+|---|---|
+| engine | `engines/gromacs.py`: legacy argument order, start-up check with the GLIBCXX retry, PLUMED support, `-maxh` stop |
+| blocks | `blocks/gromacs/` (config, mdp, grompp policy, stages, topology, site report), `blocks/plumed/` (CVs, biases, writer, MOLINFO, helix preset) |
+| method | `methods/opes/`: `start.mode` full or from_state, METHOD.md, two examples on placeholder inputs |
+| tests | mock gmx; preset byte-identical on all successful `make_plumed` golden cases; driver parity with `run_opes_gmx.sh` (6 cases); scenarios; conformance |
+
+- No change to `core/` or the stage interfaces (the GROMACS stages subclass the core stage types).
+- Behaviour that differs from legacy: DEVIATIONS 37-47, all **proposed**, awaiting the user.
+- Not done: the general `plumed: {cvs, bias, print}` job block (CLAUDE.md §5); only the `opes:` helix shorthand exists.
+- Known limit: `mdjobs machine --check` reports `engines.gromacs.gmx` given as a command line ("srun -n 1 gmx_mpi") as
+  MISSING (core, needs approval to change).
+- Nothing run on a real engine. First real-engine checks: `gmx --version` PLUMED line, `--smoke` on mirfakts, a wall-time
+  stop and resume, and a production extension with `convert-tpr`.
+- Corrected during the night: a first note claimed the legacy pipeline could skip cut-off stages. The GROMACS 2026 source
+  shows that it cannot (final coordinates are written only after the last step).
+
+### M3 review (read-only, partial coverage: 8 files read, no tests run) — "approve with notes"
+
+Fixed, with regression tests: the recorded `prod.tpr` length ignored a hand-edited `prod.mdp` (a later extension was then
+wrong); a `from_state` job could not run once its source folder was moved; three narrow kill/rounding cases (extension record,
+unchecked tpr, lengths with more than 6 digits). Not reviewed by it, covered only by tests: parity of mdp/grompp/PLUMED
+output with the legacy driver.

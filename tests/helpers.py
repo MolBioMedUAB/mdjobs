@@ -28,6 +28,12 @@ class SimulatedKill(BaseException):
 def write_machines(tmp: Path) -> Path:
     d = yaml.safe_load(EXAMPLE_MACHINES.read_text())
     d["testbox"]["paths"]["home"] = str(tmp / "home")
+    # an executable file, as on a real machine (`machine --check` tests that the path exists); exec keeps the process tree
+    gmx = tmp / "bin" / "gmx"
+    gmx.parent.mkdir(parents=True, exist_ok=True)
+    gmx.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{REPO}/tests/mocks/mock_gmx.py" "$@"\n')
+    gmx.chmod(0o755)
+    d["testbox"]["engines"]["gromacs"]["gmx"] = str(gmx)
     p = tmp / "machines.yaml"
     p.write_text(yaml.safe_dump(d))
     return p

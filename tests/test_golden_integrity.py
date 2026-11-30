@@ -77,3 +77,26 @@ def test_legacy_helpers_still_reproduce_the_golden_outputs(cap, capsys):
     out = capsys.readouterr().out
     assert rc == 0, out
     assert "golden check: OK" in out
+
+
+@pytest.mark.parametrize(
+    ("golden", "new", "ok"),
+    [
+        ("pmf 1.23456 3\n", "pmf 1.23456 3\n", True),
+        ("pmf 1.23456 3\n", "pmf 1.23457 3\n", True),  # one unit in the last digit
+        ("sd 9.99\n", "sd 10.00\n", True),
+        ("pmf 1.23456 3\n", "pmf 1.23458 3\n", False),  # two units
+        ("pmf 1.23456 3\n", "pmf 1.2346 3\n", False),  # other number of decimals
+        ("pmf 1.23456 3\n", "pmf 1.23456 4\n", False),  # integers are exact
+        ("pmf 1.23456 3\n", "PMF 1.23456 3\n", False),  # text is exact
+        ("pmf nan\n", "pmf 0.00000\n", False),
+        ("1.0\n", "1.0\n2.0\n", False),
+    ],
+)
+def test_tolerant_comparison_allows_only_the_last_digit(cap, golden, new, ok):
+    assert cap.close_text(golden, new) is ok
+
+
+def test_only_gamd_reweight_is_tolerant(cap):
+    assert cap.same("gamd_reweight", b"1.23456", b"1.23457")
+    assert not cap.same("check_equil", b"1.23456", b"1.23457")

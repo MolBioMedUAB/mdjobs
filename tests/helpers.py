@@ -51,16 +51,21 @@ def method_dir(plugin) -> Path:
     return Path(mod.__file__).parent
 
 
-def snapshot(workdir: Path, *, include_volatile: bool = False) -> dict[str, bytes]:
+def snapshot(
+    workdir: Path, *, include_volatile: bool = False, keep: tuple[str, ...] | list[str] = ()
+) -> dict[str, bytes]:
+    """{relative path: bytes}. Unless include_volatile, the runner's own files, inputs/ and .replaced/ are left out, and so
+    are other logs and dot-files EXCEPT those matching `keep` (a method's outputs: e.g. NAME.gamd.log, .prod_done)."""
     out = {}
     for p in sorted(workdir.rglob("*")):
         if not p.is_file():
             continue
         rel = p.relative_to(workdir).as_posix()
-        if not include_volatile and (
-            rel in VOLATILE or rel.endswith(".log") or rel.startswith("inputs/") or rel.startswith(".")
-        ):
-            continue
+        if not include_volatile:
+            if rel in VOLATILE or rel.startswith(("inputs/", ".replaced/", ".mdjobs", ".build-")):
+                continue
+            if (rel.endswith(".log") or rel.startswith(".")) and not matches(rel, list(keep)):
+                continue
         out[rel] = p.read_bytes()
     return out
 
@@ -106,6 +111,11 @@ class Harness:
 
     def load(self, yaml_path: Path):
         return load_job(yaml_path)
+
+    def snapshot(self, workdir: Path) -> dict[str, bytes]:
+        """The result files of a run, including whatever the method's outputs() declares."""
+        spec = self.plugin.outputs(jobdir.load_resolved(workdir).job)
+        return snapshot(workdir, keep=spec.whitelist())
 
     def build(self, yaml_path: Path, force: bool = False) -> Path:
         loaded = self.load(yaml_path)

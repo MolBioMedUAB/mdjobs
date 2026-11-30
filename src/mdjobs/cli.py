@@ -74,6 +74,11 @@ def validate(
 @guarded
 def build(
     job_yaml: Path = typer.Argument(..., help="Job YAML"),
+    clear_stale: bool = typer.Option(
+        False,
+        "--clear-stale",
+        help="state.json still says queued/running but you checked squeue and the job is gone.",
+    ),
     force: bool = typer.Option(
         False,
         "--force",
@@ -90,7 +95,7 @@ def build(
     if jobdir.has_errors(issues):
         typer.echo("not building: fix the errors above (run `mdjobs validate` for the full list)", err=True)
         raise typer.Exit(int(ExitCode.CONFIG_REFUSED))
-    rep = jobdir.build_job(loaded, force=force)
+    rep = jobdir.build_job(loaded, force=force, clear_stale=clear_stale)
     typer.echo(
         f"built {rep.workdir}: {len(rep.written)} file(s) written"
         + (f", {len(rep.kept)} hand-edited kept" if rep.kept else "")

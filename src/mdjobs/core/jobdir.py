@@ -6,6 +6,7 @@ submit.sbatch comes with M4. Nothing here starts an engine.
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 from dataclasses import dataclass, field
@@ -20,7 +21,7 @@ from .config import LoadedJob
 from .errors import ConfigError
 from .machines import REPO_ROOT, Machine
 from .plugin import Issue, error, warn
-from .state import StateHandle, atomic_write_text, is_job_active
+from .state import RUN_LOCK, SMOKE_LOCK, StateHandle, atomic_write_text, is_job_active, lock_held
 
 RESOLVED_FILE = "job.resolved.yaml"
 JOB_FILE = "job.yaml"
@@ -221,13 +222,66 @@ def _rendered_files(root: Path) -> list[str]:
     return sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
 
 
-def build_job(loaded: LoadedJob, *, force: bool = False) -> BuildReport:
+def _backup(workdir: Path, rel: str) -> str:
+    """Copy workdir/rel to .replaced/<rel>.<sha8> before it is overwritten. Returns that relative path."""
+    src = workdir / rel
+    back_rel = f"{REPLACED_DIR}/{rel}.{ident.sha256_file(src)[:8]}"
+    back = workdir / back_rel
+    back.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, back)
+    return back_rel
+
+
+def _install(src: Path, dst: Path) -> None:
+    """Copy src to dst so that an interrupted build leaves the old or the new file, never a truncated one."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
+    try:
+        shutil.copyfile(src, tmp)  # default permissions for a new file ...
+        if dst.exists():
+            shutil.copymode(dst, tmp)  # ... and those of the file it replaces
+        os.replace(tmp, dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _move_old_run(workdir: Path, keep: set[Path], identity_files: list[str]) -> str:
+    """--force over another identity: move everything of the old run into .replaced/run-N/ so that none of its done markers or
+    results can be taken for the new job's. Nothing is deleted. identity.json moves last, so an interrupted move is repeated."""
+    root = workdir.resolve()
+    inside = [f for f in identity_files if Path(f).resolve().is_relative_to(root)]
+    if inside:
+        raise ConfigError(
+            f"{workdir}: --force would move the old run aside, but input file(s) of the job live inside this directory: "
+            f"{', '.join(inside)}. Keep inputs outside the job directory, or use another workdir."
+        )
+    stay = {REPLACED_DIR, RUN_LOCK, SMOKE_LOCK}
+    items = [
+        p
+        for p in workdir.iterdir()
+        if p.name not in stay and not p.name.startswith(".build-") and p.resolve() not in keep
+    ]
+    n = 1
+    while (workdir / REPLACED_DIR / f"run-{n}").exists():
+        n += 1
+    target = workdir / REPLACED_DIR / f"run-{n}"
+    target.mkdir(parents=True)
+    for p in sorted(items, key=lambda p: (p.name == ident.IDENTITY_FILE, p.name)):
+        p.rename(target / p.name)
+    return f"{REPLACED_DIR}/run-{n}"
+
+
+def build_job(loaded: LoadedJob, *, force: bool = False, clear_stale: bool = False) -> BuildReport:
     """Create or refresh the job directory (CLAUDE.md §2 rules 5-6, §6).
 
     - A non-empty directory built from a different identity (or not built by mdjobs) is refused unless force.
-    - A directory whose state.json says queued/running is always refused (even with force).
+    - A directory with a running `mdjobs run` (lock held) is always refused. One whose state.json says queued/running is refused,
+      even with force, unless clear_stale: the user has checked squeue and the record is left over from a killed job.
+    - force over a different identity first moves the whole old run to .replaced/run-N/.
     - Same identity: core files are rewritten; rendered inputs are refreshed unless the user edited them (sha256 differs from
       the manifest) -- those are kept with a warning, or replaced with a copy under .replaced/ when force.
+    - job.yaml / job.resolved.yaml that were edited since the build (or not written by mdjobs) are copied to .replaced/ first.
+    - Files are installed atomically and recorded in the manifest one by one, so an interrupted build can be repeated.
     - Run outputs (logs, done markers, results) are never touched.
     """
     workdir = loaded.job.workdir
@@ -235,12 +289,20 @@ def build_job(loaded: LoadedJob, *, force: bool = False) -> BuildReport:
     report = BuildReport(workdir)
     new_ident = ident.compute_identity(plugin, job)
     if workdir.exists() and any(workdir.iterdir()):
+        for lock_name in (RUN_LOCK, SMOKE_LOCK):
+            if lock_held(workdir / lock_name):
+                raise ConfigError(
+                    f"{workdir}: an `mdjobs run` process holds {lock_name}; not touching the directory of a queued or running "
+                    "job. Wait for it to end, or use another workdir."
+                )
         active, why = is_job_active(workdir / "state.json")
-        if active:
+        if active and not clear_stale:
             raise ConfigError(
-                f"{workdir}: {why}; not touching the directory of a queued or running job (check `squeue`). "
-                "Wait for it to end, or use another workdir."
+                f"{workdir}: {why}; not touching the directory of a queued or running job. Check `squeue`: if the job is gone "
+                "(killed or crashed), run `mdjobs build ... --clear-stale`; otherwise wait for it, or use another workdir."
             )
+        if active:
+            report.warnings.append(f"--clear-stale: ignoring that {why}")
         old = ident.read_identity(workdir)
         if old is None and not force:
             raise ConfigError(
@@ -252,7 +314,12 @@ def build_job(loaded: LoadedJob, *, force: bool = False) -> BuildReport:
             if diffs and not force:
                 raise ConfigError(ident.refusal_message(diffs, str(workdir)))
             if diffs:
-                report.warnings.append("identity changed; --force given:\n    " + "\n    ".join(diffs))
+                moved = _move_old_run(
+                    workdir, {loaded.yaml_path.resolve()} - {(workdir / JOB_FILE).resolve()}, list(new_ident["sha256"])
+                )
+                report.warnings.append(
+                    f"identity changed; --force given, the old run was moved to {moved}/:\n    " + "\n    ".join(diffs)
+                )
     workdir.mkdir(parents=True, exist_ok=True)
     manifest_old = ident.read_manifest(workdir)
 
@@ -271,9 +338,7 @@ def build_job(loaded: LoadedJob, *, force: bool = False) -> BuildReport:
                 if cur == manifest_old.get(rel):  # untouched since build: refresh it
                     pass
                 elif force:  # hand-edited: keep a copy, then replace
-                    back = workdir / REPLACED_DIR / f"{rel}.{cur[:8]}"
-                    back.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(dst, back)
+                    _backup(workdir, rel)
                     report.replaced.append(rel)
                     log.warn(f"hand-edited {rel} replaced (copy in {REPLACED_DIR}/)")
                 else:
@@ -282,13 +347,23 @@ def build_job(loaded: LoadedJob, *, force: bool = False) -> BuildReport:
                         f"hand-edited: {rel} differs from the freshly rendered file; kept (use --force to replace)"
                     )
                     continue
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
+            _install(src, dst)
             manifest_new[rel] = new_sha
+            ident.write_manifest(workdir, manifest_new)
             report.written.append(rel)
-    ident.write_manifest(workdir, manifest_new)
-    atomic_write_text(workdir / JOB_FILE, loaded.yaml_text)
-    atomic_write_text(workdir / RESOLVED_FILE, yaml.safe_dump(resolved_document(loaded), sort_keys=False))
+    core_files = {
+        JOB_FILE: loaded.yaml_text,
+        RESOLVED_FILE: yaml.safe_dump(resolved_document(loaded), sort_keys=False),
+    }
+    for rel, text in core_files.items():
+        dst = workdir / rel
+        if dst.exists() and dst.read_text() != text and ident.sha256_file(dst) != manifest_old.get(rel):
+            back_rel = _backup(workdir, rel)
+            report.replaced.append(rel)
+            log.warn(f"{rel} was edited since the build (or not written by mdjobs); copy saved as {back_rel}")
+        atomic_write_text(dst, text)
+        manifest_new[rel] = ident.sha256_file(dst)
+        ident.write_manifest(workdir, manifest_new)
     ident.write_identity(workdir, new_ident)
     report.written += [JOB_FILE, RESOLVED_FILE, ident.IDENTITY_FILE, ident.MANIFEST_FILE]
     return report

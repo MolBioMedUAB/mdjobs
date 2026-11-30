@@ -80,6 +80,10 @@ def scaffold(name: str, engine: str, kind: str, root: Path | None = None) -> lis
     dest = root / "src" / "mdjobs" / "methods" / name
     if dest.exists():
         raise ConfigError(f"{dest} already exists; refusing to overwrite it")
+    tdir = root / "tests" / "methods" / name
+    stub = tdir / f"test_{name}_scenarios.py"
+    if stub.exists():
+        raise ConfigError(f"{stub} already exists; refusing to overwrite it (move it away or choose another name)")
     selected = KINDS[kind]
     written: list[Path] = []
     for f in sorted(src.rglob("*")):
@@ -97,9 +101,7 @@ def scaffold(name: str, engine: str, kind: str, root: Path | None = None) -> lis
         else:
             shutil.copyfile(f, target)
         written.append(target)
-    tdir = root / "tests" / "methods" / name
     tdir.mkdir(parents=True, exist_ok=True)
-    stub = tdir / f"test_{name}_scenarios.py"
     stub.write_text(
         f'"""Scenarios of the {name} method (CLAUDE.md §3.5 step 5). The generic checks of tests/conformance run for it automatically.\n\n'
         f"Add: normal run, resume after each stage, wall-time stop, failure detection, golden files for generated inputs.\n"

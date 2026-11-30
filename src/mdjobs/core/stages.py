@@ -63,8 +63,17 @@ class StageContext:
         return max(0.1, self.budget_h - (time.monotonic() - self.started) / 3600.0)
 
     def run(self, call: EngineCall, *, watch=None, timeout: float | None = None) -> ProcResult:
+        env: dict[str, str] = {}
+        for name in sorted(self.engines):  # EngineAdapter.env(); EngineCall.env takes precedence (run_command)
+            env.update(self.engines[name].env())
         return run_command(
-            call, rundir=self.workdir, commands_log=self.workdir / "commands.log", watch=watch, timeout=timeout
+            call,
+            rundir=self.workdir,
+            commands_log=self.workdir / "commands.log",
+            env=env,
+            watch=watch,
+            timeout=timeout,
+            stop_signal=lambda: self.stop_signal if self.stop_requested else None,
         )
 
 
@@ -207,6 +216,8 @@ class EngineStage(Stage):
             )
         call = self.build_call(ctx)
         for attempt in range(self.max_attempts):
+            if ctx.stop_requested:  # never start an engine after a stop request
+                return _interrupted(ctx, resumable=False)
             res = ctx.run(call, watch=self.watch)
             if ctx.stop_requested:
                 return _interrupted(ctx, resumable=False)
@@ -240,6 +251,8 @@ class SegmentedStage(Stage):
     segment(ctx, k, size) -> EngineStage   builds segment k (1-based); it must be a pure function of (job, k, size)
                                            so that a re-run or an extension reproduces the same inputs and seeds
     A longer `total` (a longer YAML length, or a CheckStage extension) simply adds segments; finished ones are skipped.
+    A finished segment is never completed, even if it was shorter than a full one (legacy behaviour). The length each segment
+    was run with is recorded in state.json, so `simulated()` reports the truth and the runner warns (`shortfall()`).
     """
 
     name: str
@@ -268,12 +281,48 @@ class SegmentedStage(Stage):
     def declared_outputs(self, ctx: StageContext) -> list[str]:
         return [o for s in self.segments(ctx) for o in s.declared_outputs(ctx)]
 
+    @staticmethod
+    def _recorded(ctx: StageContext, name: str) -> float | None:
+        return ctx.state.data["stages"].get(name, {}).get("length")
+
+    def simulated(self, ctx: StageContext) -> float:
+        """The length actually run by the finished segments (the planned size where state.json has no record)."""
+        planned = dict(self.plan(ctx))
+        total, k = 0.0, 1
+        while True:
+            size = planned.get(k, self.segment_size)
+            seg = self.segment(ctx, k, size)
+            if not seg.is_done(ctx):
+                return round(total, 9)
+            recorded = self._recorded(ctx, seg.name)
+            total += size if recorded is None else recorded
+            k += 1
+
+    def shortfall(self, ctx: StageContext) -> str | None:
+        """A warning when finished segments were shorter than the current plan wants them to be, else None."""
+        short = []
+        for k, size in self.plan(ctx):
+            seg = self.segment(ctx, k, size)
+            recorded = self._recorded(ctx, seg.name)
+            if seg.is_done(ctx) and recorded is not None and recorded < size - 1e-9:
+                short.append(f"{seg.name} was run with {recorded:g} of {size:g}")
+        if not short:
+            return None
+        return (
+            f"{self.name}: {'; '.join(short)}. A finished segment is not completed (legacy behaviour): "
+            f"requested {self._total(ctx):g}, simulated {self.simulated(ctx):g}"
+        )
+
     def run(self, ctx: StageContext) -> StageResult:
-        for seg in self.segments(ctx):
+        for (_, size), seg in zip(self.plan(ctx), self.segments(ctx), strict=True):
             if seg.is_done(ctx):
                 log.skip(f"{seg.name} (done)")
                 continue
+            if ctx.stop_requested:
+                return _interrupted(ctx, resumable=False)
             log.run(seg.name)
+            # recorded before the launch, so a kill right after the done marker cannot lose it
+            ctx.state.set_stage(seg.name, "running", length=size)
             res = seg.run(ctx)
             if res.status not in (Status.DONE, Status.SKIPPED):
                 return res
@@ -311,6 +360,8 @@ class CheckpointedStage(Stage):
             return StageResult.failed(f"{self.name}: missing input file(s): {', '.join(miss)}")
         resuming = bool(self.resume_files) and not _missing(ctx, self.resume_files)
         call = self.build_call(ctx, resuming)
+        if ctx.stop_requested:
+            return _interrupted(ctx, resumable=True)
         res = ctx.run(call)
         adapter = ctx.engines[self.engine] if self.engine else ctx.engine
         if ctx.stop_requested:
@@ -333,7 +384,8 @@ class CheckpointedStage(Stage):
 @dataclass
 class GenerateStage(Stage):
     """Python that writes inputs from earlier outputs (GaMD 09/10 inputs, plumed.dat).
-    Done when all `outputs` exist, unless always_run (regenerate at every start, e.g. plumed.dat with --restart)."""
+    Done when all `outputs` exist. always_run=True (e.g. plumed.dat with --restart): the runner regenerates them at every start
+    at which a later stage still has work to do."""
 
     name: str
     generate: Callable[[StageContext], None]
@@ -343,7 +395,7 @@ class GenerateStage(Stage):
     kind: ClassVar[str] = "generate"
 
     def is_done(self, ctx: StageContext) -> bool:
-        return (not self.always_run) and bool(self.outputs) and not _missing(ctx, self.outputs)
+        return bool(self.outputs) and not _missing(ctx, self.outputs)
 
     def declared_outputs(self, ctx: StageContext) -> list[str]:
         return list(self.outputs)
@@ -451,6 +503,8 @@ class ProbeStage(Stage):
 
     def run(self, ctx: StageContext) -> StageResult:
         for cand in self.candidates:
+            if ctx.stop_requested:
+                return _interrupted(ctx, resumable=False)
             log.info(f"{self.name}: trying {cand}")
             ok = self.try_candidate(ctx, cand)
             if ctx.stop_requested:

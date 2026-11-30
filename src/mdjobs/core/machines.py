@@ -250,6 +250,7 @@ def placeholder_values(machine_name: str, machine: Machine, replica: int | None)
 
 
 _PLACEHOLDER = re.compile(r"\{(home|data|scratch|replica)\}")
+_UNSET_VAR = re.compile(r"\$\{?([A-Za-z_]\w*)\}?")  # left over after expandvars: the variable is not set
 
 
 def substitute_placeholders(obj: Any, values: dict[str, str | None], machine_name: str, _where: str = "") -> Any:
@@ -263,6 +264,13 @@ def substitute_placeholders(obj: Any, values: dict[str, str | None], machine_nam
                 raise ConfigError(
                     f"'{{{m.group(1)}}}' used at '{_where or '<root>'}' but machine '{machine_name}' has no {what} "
                     f"(set it in machines.yaml, or use another path)"
+                )
+            unset = _UNSET_VAR.search(v) if m.group(1) != "replica" else None
+            if unset:
+                raise ConfigError(
+                    f"'{{{m.group(1)}}}' used at '{_where or '<root>'}' resolves to '{v}' on this host: environment variable "
+                    f"{unset.group(1)} is not set (machine '{machine_name}', paths.{m.group(1)}). Set the variable, or give "
+                    f"paths.{m.group(1)} a literal path in machines.yaml."
                 )
             return v
 

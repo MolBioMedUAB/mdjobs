@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
+from . import log
 from .errors import EngineCallOutsideRun
 from .state import now_iso
 
@@ -25,7 +26,8 @@ PHASE_ENV = "MDJOBS_PHASE"
 PHASE_RUN = "run"
 
 _current: subprocess.Popen | None = None
-_current_lock = threading.Lock()
+_current_lock = threading.RLock()  # reentrant: forward_signal runs inside a signal handler in the main thread
+_SIGNALLED = "_mdjobs_signalled"  # set on a child that has been sent a forwarded signal
 
 
 def split_command(template: str, **fmt: str) -> list[str]:
@@ -79,7 +81,12 @@ def forward_signal(signum: int) -> bool:
         proc = _current
     if proc is None or proc.poll() is not None:
         return False
+    return _send(proc, signum)
+
+
+def _send(proc: subprocess.Popen, signum: int) -> bool:
     try:
+        setattr(proc, _SIGNALLED, True)
         proc.send_signal(signum)
     except (ProcessLookupError, OSError):
         return False
@@ -94,7 +101,10 @@ def run_command(
     env: Mapping[str, str] | None = None,
     watch: tuple[float, Callable[[subprocess.Popen], bool]] | None = None,
     timeout: float | None = None,
+    stop_signal: Callable[[], int | None] | None = None,
 ) -> ProcResult:
+    """`stop_signal()` returns the signal of a pending stop request: a signal that arrived before the child was registered
+    (so forward_signal could not reach it) is delivered right after the start, once."""
     if os.environ.get(PHASE_ENV) != PHASE_RUN:
         raise EngineCallOutsideRun(
             f"refusing to start {shlex.join(call.argv[:3])} ...: external commands run only inside `mdjobs run` "
@@ -129,14 +139,26 @@ def run_command(
         )
         with _current_lock:
             _current = proc
+        pending = stop_signal() if stop_signal else None
+        if pending and not getattr(proc, _SIGNALLED, False):
+            _send(proc, pending)
         if watch:
             interval, fn = watch
 
             def _watcher() -> None:
+                last_error = None
                 while not stop_watch.wait(interval):
                     if proc.poll() is not None:
                         return
-                    if fn(proc):
+                    try:
+                        stop = fn(proc)
+                    except Exception as e:  # e.g. the output file is not there yet: keep watching
+                        message = f"{type(e).__name__}: {e}"
+                        if message != last_error:
+                            log.watch(f"{call.label}: watchdog check failed ({message}); still watching")
+                            last_error = message
+                        continue
+                    if stop:
                         killed.set()
                         _terminate(proc)
                         return

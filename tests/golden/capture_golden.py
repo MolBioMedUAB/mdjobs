@@ -9,7 +9,7 @@ every run happens in a temporary directory, with `python -B` and PYTHONDONTWRITE
   capture_golden.py --update     run every case and rewrite tests/golden/ and MANIFEST.json
   capture_golden.py              check mode: run every case and compare with what is stored (exit 1 on any difference)
 
-tests/test_golden_integrity.py runs the check mode in pytest. When a legacy script changes on purpose, re-run with --update and
+tests/test_golden_integrity.py runs the check mode in pytest. gamd_reweight numbers may differ by one unit in the last digit. When a legacy script changes on purpose, re-run with --update and
 review the diff: the new parity target is then a decision, recorded in docs/DEVIATIONS.md.
 """
 
@@ -20,6 +20,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -644,14 +645,45 @@ def write_golden(case: Case, res: dict) -> None:
         t.write_bytes(data)
 
 
+# Tools whose printed floating-point numbers may differ by one unit in the last digit (another numpy/BLAS build).
+# Every other tool is compared byte for byte. User decision, 2026-11-30.
+TOLERANT_TOOLS = {"gamd_reweight"}
+_NUMBER = re.compile(r"(-?\d+(?:\.\d+)?)")
+
+
+def close_text(golden: str, new: str) -> bool:
+    """Equal, except that a decimal number may differ by at most one unit in its last printed digit.
+    Text, integers, line structure and the number of printed decimals must be identical."""
+    if golden == new:
+        return True
+    a, b = _NUMBER.split(golden), _NUMBER.split(new)
+    if len(a) != len(b):
+        return False
+    for i, (x, y) in enumerate(zip(a, b, strict=True)):
+        if x == y:
+            continue
+        if i % 2 == 0 or "." not in x or "." not in y:  # text between numbers, or an integer
+            return False
+        decimals = len(x.split(".")[1])
+        if len(y.split(".")[1]) != decimals or abs(float(x) - float(y)) > 1.01 * 10**-decimals:
+            return False
+    return True
+
+
+def same(tool: str, golden: bytes, new: bytes) -> bool:
+    if golden == new:
+        return True
+    return tool in TOLERANT_TOOLS and close_text(golden.decode(), new.decode())
+
+
 def compare(case: Case, res: dict) -> list[str]:
     d = GOLD / case.tool / case.name
     if not d.exists():
         return [f"{case.key}: no golden directory (run with --update)"]
     bad = []
-    if (d / "stdout.txt").read_text() != res["stdout"]:
+    if not same(case.tool, (d / "stdout.txt").read_bytes(), res["stdout"].encode()):
         bad.append(f"{case.key}: stdout differs")
-    if (d / "stderr.txt").read_text() != res["stderr"]:
+    if not same(case.tool, (d / "stderr.txt").read_bytes(), res["stderr"].encode()):
         bad.append(f"{case.key}: stderr differs")
     if int((d / "exit_code.txt").read_text()) != res["exit"]:
         bad.append(f"{case.key}: exit code {res['exit']} != golden {(d / 'exit_code.txt').read_text().strip()}")
@@ -661,7 +693,7 @@ def compare(case: Case, res: dict) -> list[str]:
     if set(stored) != set(res["files"]):
         bad.append(f"{case.key}: file set differs: {sorted(set(stored) ^ set(res['files']))}")
     for rel in set(stored) & set(res["files"]):
-        if stored[rel] != res["files"][rel]:
+        if not same(case.tool, stored[rel], res["files"][rel]):
             bad.append(f"{case.key}: {rel} differs")
     return bad
 

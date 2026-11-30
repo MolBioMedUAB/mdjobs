@@ -68,7 +68,11 @@ class ToyPlugin(MethodPlugin):
         verdicts = {k: v["verdict"] for k, v in StateHandle(workdir / "state.json").data["verdicts"].items()}
         p = progress_from_status(stage_status(workdir), verdicts)
         # kind-begin: segmented
-        have = len(list(workdir.glob("prod_[0-9][0-9][0-9].done")))
-        p.done, p.total, p.unit = min(have * rj.job.toy.seg_units, rj.job.toy.prod_units), rj.job.toy.prod_units, "units"
+        from mdjobs.core.jobdir import make_context
+
+        from .stages import prod_stage
+
+        simulated = prod_stage(rj.job).simulated(make_context(rj))  # what really ran, not what was asked for
+        p.done, p.total, p.unit = simulated, rj.job.toy.prod_units, "units"
         # kind-end: segmented
         return p

@@ -18,9 +18,10 @@ from typing import Callable
 from . import identity as ident
 from . import log
 from .errors import ConfigError, ExitCode, MdjobsError
-from .jobdir import load_resolved, make_context
+from .jobdir import JOB_FILE, REPLACED_DIR, load_resolved, make_context
 from .proc import PHASE_ENV, PHASE_RUN, forward_signal
-from .stages import CheckpointedStage, Stage, StageContext, StageResult, Status
+from .stages import CheckpointedStage, GenerateStage, SegmentedStage, Stage, StageContext, StageResult, Status
+from .state import RUN_LOCK, SMOKE_LOCK, RunLock
 
 MAX_EXTENSIONS = 50  # a CheckStage that keeps extending is a bug in the method
 
@@ -30,6 +31,11 @@ class Hooks:
     """Test hooks. after_stage may raise a BaseException to simulate a kill between stages."""
 
     after_stage: Callable[[int, Stage], None] | None = None
+
+
+def _warn_shortfall(ctx: StageContext, stage: Stage) -> None:
+    if isinstance(stage, SegmentedStage) and (message := stage.shortfall(ctx)):
+        log.warn(message)
 
 
 class Runner:
@@ -102,20 +108,41 @@ class Runner:
             if not self.allow:
                 raise ConfigError(ident.refusal_message(diffs, str(self.workdir)))
             log.warn("identity changed, continuing because of --allow-config-change:\n    " + "\n    ".join(diffs))
-            ident.write_identity(self.workdir, current)
+            if not self.smoke:  # a smoke run never touches the real run
+                ident.write_identity(self.workdir, current)
         for rel in ident.hand_edited(self.workdir):
-            log.warn(
-                f"hand-edited: {rel} (sha256 differs from the one recorded at build time; using the file as it is)"
-            )
+            effect = "it takes effect only after `mdjobs build`" if rel == JOB_FILE else "using the file as it is"
+            log.warn(f"hand-edited: {rel} (sha256 differs from the one recorded at build time; {effect})")
 
     def _prepare_smoke(self) -> None:
-        """--smoke works in <workdir>/dryrun and never touches the real run: it starts from a copy of the inputs."""
-        src, dst = self.workdir / "inputs", self.workdir / "dryrun" / "inputs"
-        if src.is_dir() and not dst.exists():
-            shutil.copytree(src, dst)
+        """--smoke works in <workdir>/dryrun and never touches the real run. Every smoke run starts fresh from a copy of the
+        current inputs; the previous one is moved (not deleted) to .replaced/dryrun-N."""
+        rundir = self.workdir / "dryrun"
+        if rundir.exists():
+            keep = self.workdir / REPLACED_DIR
+            n = 1
+            while (keep / f"dryrun-{n}").exists():
+                n += 1
+            keep.mkdir(parents=True, exist_ok=True)
+            rundir.rename(keep / f"dryrun-{n}")
+            log.dry(f"previous smoke run moved to {REPLACED_DIR}/dryrun-{n}")
+        if (self.workdir / "inputs").is_dir():
+            shutil.copytree(self.workdir / "inputs", rundir / "inputs")
 
     def _run(self) -> int:
-        rj = load_resolved(self.workdir)
+        rj = load_resolved(self.workdir)  # first: never create a lock file outside a job directory
+        lock = RunLock(self.workdir / (SMOKE_LOCK if self.smoke else RUN_LOCK))
+        if not lock.acquire():
+            raise MdjobsError(
+                f"{self.workdir}: another `mdjobs run{' --smoke' if self.smoke else ''}` is working in this directory "
+                f"(it holds {lock.path.name}). Wait for it to end or cancel it (check `squeue`)."
+            )
+        try:
+            return self._run_locked(rj)
+        finally:
+            lock.release()
+
+    def _run_locked(self, rj) -> int:
         self._check_identity(rj)
         if self.smoke:
             self._prepare_smoke()
@@ -139,10 +166,10 @@ class Runner:
         names = [s.name for s in stages]
         if len(set(names)) != len(names):
             raise ConfigError(f"method '{rj.plugin.name}' returned duplicate stage names: {names}")
-        for adapter in engines.values():
-            adapter.preflight(ctx)
         ctx.state.mark_running(job=rj.job.name, method=rj.plugin.name, machine=rj.machine_name)
         try:
+            for adapter in engines.values():
+                adapter.preflight(ctx)
             code = self._loop(ctx, stages)
         except BaseException as e:
             if isinstance(e, Exception):
@@ -165,8 +192,12 @@ class Runner:
             stage = stages[i]
             if ctx.stop_requested:
                 return ExitCode.WALLTIME if isinstance(stage, CheckpointedStage) else ExitCode.ERROR
-            if stage.is_done(ctx):
+            done = stage.is_done(ctx)
+            if done and isinstance(stage, GenerateStage) and stage.always_run:
+                done = all(s.is_done(ctx) for s in stages[i + 1 :])  # regenerate while later stages have work
+            if done:
                 log.skip(f"{stage.name} (done)")
+                _warn_shortfall(ctx, stage)
                 if ctx.state.stage(stage.name).get("status") != "done":
                     ctx.state.set_stage(stage.name, "done", rc=0, note="found done on disk")
                 i += 1
@@ -175,6 +206,7 @@ class Runner:
             ctx.state.set_stage(stage.name, "running", kind=stage.kind)
             result: StageResult = stage.run(ctx)
             if result.status in (Status.DONE, Status.SKIPPED):
+                _warn_shortfall(ctx, stage)
                 ctx.state.set_stage(stage.name, "done", rc=0)
                 if self.hooks.after_stage:
                     self.hooks.after_stage(i, stage)

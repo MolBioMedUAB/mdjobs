@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import socket
@@ -10,7 +11,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from . import log
+
 STATE_VERSION = 1
+RUN_LOCK = ".mdjobs.lock"  # held by `mdjobs run` for as long as it works in a job directory
+SMOKE_LOCK = ".mdjobs.smoke.lock"  # the same for `mdjobs run --smoke`
 
 
 def now_iso() -> str:
@@ -102,6 +107,47 @@ class StateHandle:
     def clear_verdict(self, name: str) -> None:
         if self.data["verdicts"].pop(name, None) is not None:
             self.save()
+
+
+class RunLock:
+    """An exclusive flock on a small file. The kernel releases it when the process ends, however it ends, so a crashed or
+    killed runner never leaves a stale lock. The file itself stays. On a filesystem without flock a warning is printed."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._fh = None
+
+    def acquire(self) -> bool:
+        fh = open(self.path, "a")
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            fh.close()
+            return False
+        except OSError as e:
+            log.warn(f"file locking is not available for {self.path} ({e}); concurrent runs are not detected")
+        self._fh = fh
+        return True
+
+    def release(self) -> None:
+        if self._fh:
+            self._fh.close()
+            self._fh = None
+
+
+def lock_held(path: str | Path) -> bool:
+    """True when another open file description holds the lock. Never creates the file."""
+    path = Path(path)
+    if not path.exists():
+        return False
+    lock = RunLock(path)
+    try:
+        if not lock.acquire():
+            return True
+    except OSError:
+        return False
+    lock.release()
+    return False
 
 
 def is_job_active(state_path: str | Path) -> tuple[bool, str]:

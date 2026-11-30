@@ -6,13 +6,16 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import typing
 
 import pytest
 import yaml
 from helpers import SimulatedKill, get_dotted, matches, method_dir, snapshot
+from pydantic import BaseModel
 
 from mdjobs.core import identity, jobdir
 from mdjobs.core.errors import ConfigError
+from mdjobs.core.plugin import SegmentedStage
 from mdjobs.core.runner import Hooks
 
 PROVENANCE = ("literature", "user decision", "legacy script", "agent proposal — unconfirmed")
@@ -82,7 +85,7 @@ def _baseline(h):
     wd = h.build(h.write_job(tag="base"))
     h.clear_mock_log()
     assert h.run(wd, hooks=Hooks(after_stage=lambda i, s: None)) == 0
-    return wd, snapshot(wd), h.mock_calls()
+    return wd, h.snapshot(wd), h.mock_calls()
 
 
 def check_kill_resume(h):
@@ -101,14 +104,14 @@ def check_kill_resume(h):
         with pytest.raises(SimulatedKill):
             h.run(wd, hooks=Hooks(after_stage=hook))
         assert h.run(wd) == 0, f"resume after stage index {k} failed"
-        assert snapshot(wd) == base, f"resume after stage index {k} gave different files"
+        assert h.snapshot(wd) == base, f"resume after stage index {k} gave different files"
     # (b) real SIGKILL of the runner right after each engine call (mock engine kills its parent)
     for lab in labels:
         wd = h.build(h.write_job(tag=f"sig_{lab}"))
         cp = h.run_subprocess(wd, env={"MOCK_KILL_PARENT": lab})
         assert cp.returncode == -9, (lab, cp.returncode, cp.stdout, cp.stderr)
         assert h.run_subprocess(wd).returncode == 0, f"resume after SIGKILL at {lab}"
-        assert snapshot(wd) == base, f"resume after SIGKILL at {lab} gave different files"
+        assert h.snapshot(wd) == base, f"resume after SIGKILL at {lab} gave different files"
 
 
 def check_identity(h):
@@ -129,26 +132,31 @@ def check_identity(h):
         assert h.run(d, allow=True) == 0, f"--allow-config-change must let {sect}.{key} through"
     # build refuses a changed identity (hint in conformance.yaml)
     hint = h.hints.get("identity_mutation")
-    if hint:
-        p = h.write_job(tag="idb")
-        h.build(p)
-        q = h.write_job({hint["path"]: hint["value"]}, tag="idb")  # same workdir, other identity
-        with pytest.raises(ConfigError):
-            h.build(q)
-        h.build(q, force=True)
-    # lengths extend
+    assert hint, (
+        f"{h.plugin.name}: conformance.yaml must give identity_mutation (a job key whose change refuses a build)"
+    )
+    p = h.write_job(tag="idb")
+    h.build(p)
+    q = h.write_job({hint["path"]: hint["value"]}, tag="idb")  # same workdir, other identity
+    with pytest.raises(ConfigError):
+        h.build(q)
+    h.build(q, force=True)
+    # lengths extend (mandatory for a method with a segmented stage)
     hint = h.hints.get("length_mutation")
+    job = jobdir.load_resolved(wd).job
+    if any(isinstance(s, SegmentedStage) for s in h.plugin.stages(job)):
+        assert hint, f"{h.plugin.name}: has a SegmentedStage, so conformance.yaml must give length_mutation"
     if hint:
         p = h.write_job(tag="len")
         wd = h.build(p)
         assert h.run(wd) == 0
-        before = set(snapshot(wd))
+        before = set(h.snapshot(wd))
         raw = h.raw_example()
         longer = get_dotted(raw, hint["path"]) * hint["factor"]
         q = h.write_job({hint["path"]: longer}, tag="len")
         h.build(q)
         assert h.run(wd) == 0
-        assert set(snapshot(wd)) > before, "a longer length must add files (extend the run)"
+        assert set(h.snapshot(wd)) > before, "a longer length must add files (extend the run)"
 
 
 def check_whitelist(h):
@@ -168,7 +176,7 @@ def check_whitelist(h):
         f"restoring only the whitelisted files must be enough to skip everything; engine ran: {h.mock_calls()}"
     )
     expected = {k: v for k, v in base.items() if not matches(k, spec.exclude)}  # excluded files are not staged back
-    assert snapshot(wd) == expected
+    assert h.snapshot(wd) == expected
 
 
 def check_progress(h):
@@ -191,17 +199,24 @@ def check_progress(h):
     assert last.text().startswith("finished")
 
 
+def _models_in(annotation):
+    """The pydantic models inside an annotation: Model, Model | None, list[Model], dict[str, Model], ..."""
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        yield annotation
+        return
+    for arg in typing.get_args(annotation):
+        yield from _models_in(arg)
+
+
 def _walk_defaults(model, prefix=""):
+    """Dotted names of every field of `model` (and of the models nested in it) that has a default value. A field whose default
+    is a model instance is represented by that model's own fields."""
     for name, f in model.model_fields.items():
         path = prefix + name
-        ann = f.annotation
-        if hasattr(ann, "model_fields"):
-            if not f.is_required() and f.default is not None:
-                yield from _walk_defaults(ann, path + ".")
-            else:
-                yield from _walk_defaults(ann, path + ".")
-        elif not f.is_required():
+        if not f.is_required() and not isinstance(f.get_default(call_default_factory=True), BaseModel):
             yield path
+        for sub in _models_in(f.annotation):
+            yield from _walk_defaults(sub, path + ".")
 
 
 def check_method_card(h):

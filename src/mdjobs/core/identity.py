@@ -90,7 +90,8 @@ def refusal_message(diffs: list[str], where: str) -> str:
         f"{where}: the job identity changed since it was built:\n  - "
         + "\n  - ".join(diffs)
         + "\nResuming with a different identity would mix incompatible results. Restore the old values, use a new workdir, "
-        "or override on purpose with --allow-config-change (mdjobs run) / --force (mdjobs build)."
+        "or override on purpose with --allow-config-change (mdjobs run) / --force (mdjobs build, which first moves "
+        "the old run to .replaced/run-N/)."
     )
 
 

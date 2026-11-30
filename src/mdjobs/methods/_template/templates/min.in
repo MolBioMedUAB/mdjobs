@@ -1,0 +1,3 @@
+# written by method @METHOD@ v@VERSION@ (a toy input: edit by hand only if you mean it)
+label = @SEED_LABEL@
+steps = @EQUIL_STEPS@

@@ -1,0 +1,1 @@
+PROT_RES / HET_RES must look like 1-672 (HET_RES may be none)

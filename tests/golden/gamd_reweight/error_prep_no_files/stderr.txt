@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/mikicanyelles/Documents/MolBioMed/ALOX5/claude/mdjobs/gamd_pipeline/analysis/gamd_reweight.py", line 127, in <module>
+    a = ap.parse_args(); prep(a) if a.cmd == 'prep' else pmf(a)
+                         ^^^^^^^
+  File "/Users/mikicanyelles/Documents/MolBioMed/ALOX5/claude/mdjobs/gamd_pipeline/analysis/gamd_reweight.py", line 46, in prep
+    files = sorted(sum([glob.glob(f) for f in a.logs], [])); assert files, 'no gamd.log files found'
+                                                                    ^^^^^
+AssertionError: no gamd.log files found

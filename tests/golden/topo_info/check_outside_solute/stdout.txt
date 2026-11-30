@@ -1,0 +1,3 @@
+PROT_RES 1-12: outside the solute (1-8)
+HET_RES: none
+residue after the solute: WAT9

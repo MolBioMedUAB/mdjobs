@@ -1,0 +1,1 @@
+[warn] 07_Prod.in uses the Monte Carlo barostat; GaMD with barostat=2 is not verified (PPI/Pep-GaMD do not support it). Use BAROSTAT=berendsen.

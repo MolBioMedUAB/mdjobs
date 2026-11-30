@@ -1,0 +1,7 @@
+stabilization check: window 30.0-90.0 ns of 100.0 ns, 60 samples, 5 blocks of 12.0 ns
+observable           mean   drift/window  rel.drift    +-2.8 SE  verdict
+TEMP            310.0487        -0.0241    0.0078%      0.1598  ok: drift not significant
+EPtot        -51997.5483        -3.0708    0.0059%     17.8233  ok: drift not significant
+VOLUME       300029.6667        14.8750    0.0050%    168.3730  ok: drift not significant
+Density           1.0101        -0.0004    0.0434%      0.0016  ok: drift not significant
+RESULT: PASS (system-level observables only)

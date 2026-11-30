@@ -1,0 +1,12 @@
+ density equilibration NPT, isotropic Berendsen, 20 ps per chunk (run_MD.sh runs DENS_CHUNKS chunks); all solute atoms restrained 5 kcal/mol/A2
+ &cntrl
+   imin=0, ntx=5, irest=1,
+   ntc=2, ntf=2, tol=0.0000001,
+   nstlim=10000, ntt=3, gamma_ln=1.0,
+   temp0=310.0,
+   ntpr=500, ntwr=500, ntwx=5000,
+   dt=0.002, ig=-1,
+   ntr=1, restraint_wt=5.0, restraintmask=':1-34000',
+   ntb=2, cut=10.0, ioutfm=1, ntxo=2,
+   ntp=1, barostat=1, taup=1.0,
+ /

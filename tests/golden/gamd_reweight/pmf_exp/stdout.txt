@@ -1,0 +1,5 @@
+800 frames, method exp, T 310.0 K, bins with >= 5 frames: 20/20; sd(dV) 4.46 kcal/mol
+Kish ESS 3 frames
+block spread (4 blocks): mean sd 2.54, max 4.30 kcal/mol over 20 populated bins
+wrote pmf_pmf.dat
+[note] no PNG: matplotlib is blocked while capturing golden outputs (no PNG files)

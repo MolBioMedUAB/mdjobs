@@ -1,0 +1,1 @@
+dt=0.004 ps in inputs/07_Prod.in: this pipeline runs GaMD at 2 fs without HMR

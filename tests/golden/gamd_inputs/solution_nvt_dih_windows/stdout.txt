@@ -1,0 +1,1 @@
+GaMD inputs: NATOM 47 ntave 10000 ntcmd 50000 nteb 50000 prep 10000 -> equilibration 0.2 ns, mode dih (igamd=2), dt 0.002 ps

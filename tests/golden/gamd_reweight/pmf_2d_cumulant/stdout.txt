@@ -1,0 +1,4 @@
+800 frames, method cumulant, T 310.0 K, bins with >= 3 frames: 43/64; sd(dV) 4.46 kcal/mol
+block spread (4 blocks): mean sd 5.58, max 6.00 kcal/mol over 2 populated bins
+wrote pmf_pmf.dat
+[note] no PNG: matplotlib is blocked while capturing golden outputs (no PNG files)

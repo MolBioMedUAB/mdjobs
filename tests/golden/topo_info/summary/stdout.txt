@@ -1,0 +1,6 @@
+mini.parm7: 47 atoms, 12 residues
+NSOLUTE (last solute residue) = 8; solvent residues 9-12; solvent contiguous at the end: True
+non-standard residue names inside the solute (name: count, first-last):
+  FE1: 1, 7-7
+  CA: 1, 8-8
+check the protein/site ranges with:  topo_info.py model.parm7 --check <PROT_RES> <HET_RES|none>

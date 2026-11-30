@@ -1,0 +1,21 @@
+# Example job of the template method (mock engine). One job = one system, one method, one replica.
+schema: 1
+name: toy_rep1
+method: _template
+machine: testbox
+replica: 1
+workdir: "{home}/jobs/toy/rep{replica}"
+system:
+  input: toy_input.txt
+toy:
+  seed_label: toy
+  steps_per_unit: 100
+  equil_steps: 200
+  prod_units: 6                  # kind:segmented
+  seg_units: 2                   # kind:segmented
+  gate_enabled: true             # kind:check
+  gate_min_units: 4              # kind:check
+  gate_extend_units: 2           # kind:check
+  long_units: 3                  # kind:checkpointed
+  probe_candidates: [A, B]       # kind:probe
+slurm: {time: "01:00:00", cpus_per_task: 2}

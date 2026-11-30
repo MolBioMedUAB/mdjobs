@@ -1,0 +1,5 @@
+# Hints for the generic conformance tests (tests/conformance). Paths are dotted keys of the job YAML (relative to the top level).
+example: toy.yaml
+identity_mutation: {path: toy.seed_label, value: other}      # changing it must be refused (exit 2)
+# a longer length must extend the run:
+length_mutation: {path: toy.prod_units, factor: 2}            # kind:segmented

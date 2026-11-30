@@ -1,0 +1,3 @@
+PROT_RES 1-6: first ALA1, last VAL6  (6 residues; atoms 1-37)
+HET_RES: none
+residue after the solute: WAT9

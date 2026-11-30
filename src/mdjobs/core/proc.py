@@ -1,0 +1,214 @@
+"""The only place that starts external commands (CLAUDE.md §2 rule 4, §11).
+
+- Refuses to start anything unless the process is inside `mdjobs run` (env MDJOBS_PHASE=run).
+- Never uses a shell. Command strings that come from machines.yaml are `shlex.split` after formatting.
+- Logs argv, cwd, start, end, rc and duration to commands.log.
+- Supports a watchdog (a callback polled every N seconds that may kill the process) and signal forwarding.
+"""
+
+from __future__ import annotations
+
+import os
+import shlex
+import signal
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Mapping, Sequence
+
+from .errors import EngineCallOutsideRun
+from .state import now_iso
+
+PHASE_ENV = "MDJOBS_PHASE"
+PHASE_RUN = "run"
+
+_current: subprocess.Popen | None = None
+_current_lock = threading.Lock()
+
+
+def split_command(template: str, **fmt: str) -> list[str]:
+    """Format a command string from machines.yaml and split it with shlex (no shell)."""
+    return shlex.split(template.format(**fmt) if fmt else template)
+
+
+@dataclass
+class EngineCall:
+    """One external command, as declared by an engine adapter."""
+
+    argv: list[str]
+    cwd: str | None = None  # relative to the run directory, default = the run directory
+    env: dict[str, str] = field(default_factory=dict)
+    stdout: str | None = None  # file (relative to cwd) that receives stdout+stderr (appended)
+    label: str = ""  # stage or purpose, for commands.log
+
+
+@dataclass
+class ProcResult:
+    argv: list[str]
+    cwd: str
+    rc: int
+    start: str
+    end: str
+    seconds: float
+    stdout_path: str | None = None
+    log_offset: int = 0  # size of stdout_path before this call (the log is appended to)
+    killed_by_watch: bool = False
+    signal_received: int | None = None  # a signal forwarded to the child while it ran
+
+    @property
+    def ok(self) -> bool:
+        return self.rc == 0 and not self.killed_by_watch
+
+    def new_output(self) -> str:
+        """The part of stdout_path written by this call."""
+        if not self.stdout_path:
+            return ""
+        try:
+            with open(self.stdout_path, "rb") as fh:
+                fh.seek(self.log_offset)
+                return fh.read().decode(errors="replace")
+        except OSError:
+            return ""
+
+
+def forward_signal(signum: int) -> bool:
+    """Send `signum` to the running child, if any. Returns True if a child received it."""
+    with _current_lock:
+        proc = _current
+    if proc is None or proc.poll() is not None:
+        return False
+    try:
+        proc.send_signal(signum)
+    except (ProcessLookupError, OSError):
+        return False
+    return True
+
+
+def run_command(
+    call: EngineCall,
+    *,
+    rundir: str | Path,
+    commands_log: str | Path | None = None,
+    env: Mapping[str, str] | None = None,
+    watch: tuple[float, Callable[[subprocess.Popen], bool]] | None = None,
+    timeout: float | None = None,
+) -> ProcResult:
+    if os.environ.get(PHASE_ENV) != PHASE_RUN:
+        raise EngineCallOutsideRun(
+            f"refusing to start {shlex.join(call.argv[:3])} ...: external commands run only inside `mdjobs run` "
+            "(validate, build, submit and status never execute an engine)."
+        )
+    global _current
+    rundir = Path(rundir)
+    cwd = str((rundir / call.cwd) if call.cwd else rundir)
+    full_env = dict(os.environ)
+    full_env.update(env or {})
+    full_env.update(call.env)
+    out_path = str(Path(cwd) / call.stdout) if call.stdout else None
+    offset = 0
+    out_fh = None
+    if out_path:
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+        offset = Path(out_path).stat().st_size if Path(out_path).exists() else 0
+        out_fh = open(out_path, "ab")
+    start_iso, t0 = now_iso(), time.monotonic()
+    _log(commands_log, f"{start_iso} START cwd={cwd} label={call.label} :: {shlex.join(call.argv)}")
+    killed = threading.Event()
+    stop_watch = threading.Event()
+    received: list[int] = []
+    try:
+        proc = subprocess.Popen(
+            call.argv,
+            cwd=cwd,
+            env=full_env,
+            stdout=out_fh if out_fh else None,
+            stderr=subprocess.STDOUT if out_fh else None,
+            stdin=subprocess.DEVNULL,
+        )
+        with _current_lock:
+            _current = proc
+        if watch:
+            interval, fn = watch
+
+            def _watcher() -> None:
+                while not stop_watch.wait(interval):
+                    if proc.poll() is not None:
+                        return
+                    if fn(proc):
+                        killed.set()
+                        _terminate(proc)
+                        return
+
+            threading.Thread(target=_watcher, daemon=True).start()
+        rc = _wait(proc, timeout)
+    finally:
+        stop_watch.set()
+        with _current_lock:
+            _current = None
+        if out_fh:
+            out_fh.close()
+    if rc < 0:
+        received.append(-rc)
+    t1 = time.monotonic()
+    res = ProcResult(
+        argv=list(call.argv),
+        cwd=cwd,
+        rc=rc,
+        start=start_iso,
+        end=now_iso(),
+        seconds=round(t1 - t0, 3),
+        stdout_path=out_path,
+        log_offset=offset,
+        killed_by_watch=killed.is_set(),
+        signal_received=received[0] if received else None,
+    )
+    _log(
+        commands_log,
+        f"{res.end} END   rc={rc} seconds={res.seconds} label={call.label}"
+        + (" killed_by_watchdog" if res.killed_by_watch else ""),
+    )
+    return res
+
+
+WAIT_SLICE_S = 0.25
+
+
+def _wait(proc: subprocess.Popen, timeout: float | None) -> int:
+    """Wait for the child in short slices. A blocking waitpid() in the main thread is not interrupted when a signal is
+    delivered to another thread (e.g. the watchdog), and CPython runs Python-level signal handlers only in the main thread:
+    a SIGTERM would then be handled only after the engine ended. Slicing returns to the interpreter regularly."""
+    deadline = None if timeout is None else time.monotonic() + timeout
+    while True:
+        left = WAIT_SLICE_S if deadline is None else min(WAIT_SLICE_S, deadline - time.monotonic())
+        if left <= 0:
+            _terminate(proc)
+            return proc.returncode if proc.returncode is not None else -signal.SIGKILL
+        try:
+            return proc.wait(timeout=left)
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def _terminate(proc: subprocess.Popen, grace: float = 10.0) -> None:
+    try:
+        proc.terminate()
+        try:
+            proc.wait(timeout=grace)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    except (ProcessLookupError, OSError):
+        pass
+
+
+def _log(path: str | Path | None, line: str) -> None:
+    if not path:
+        return
+    with open(path, "a") as fh:
+        fh.write(line + "\n")
+
+
+def argv_str(argv: Sequence[str]) -> str:
+    return shlex.join(argv)

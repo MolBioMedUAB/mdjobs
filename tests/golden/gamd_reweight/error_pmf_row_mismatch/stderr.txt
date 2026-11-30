@@ -1,0 +1,7 @@
+usage: gamd_reweight.py pmf [-h] --weights WEIGHTS --cv CV [--cvcol CVCOL]
+                            [--cv2 CV2] [--cvcol2 CVCOL2] --temp TEMP
+                            [--bins BINS] [--cutoff CUTOFF] [--emax EMAX]
+                            [--method {cumulant,exp,none}] [--blocks BLOCKS]
+                            [--range RANGE RANGE] [--range2 RANGE2 RANGE2]
+                            [--out OUT] [--label LABEL] [--label2 LABEL2]
+gamd_reweight.py pmf: error: the following arguments are required: --cv

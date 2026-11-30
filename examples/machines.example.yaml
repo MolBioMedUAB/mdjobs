@@ -1,0 +1,60 @@
+# Example machines.yaml (CLAUDE.md §5). Copy to <repo>/machines.yaml and fill in the values in <>.
+# `testbox` is the machine of the test suite: it provides only the mock engine. The tests rewrite paths.home.
+testbox:
+  detect: {hostname: ["^mdjobs-testbox$"]}
+  scheduler: slurm
+  accounting: false
+  slurm: {partition: test, gres: "gpu:1", cpus_per_task: 2, time: "01:00:00"}
+  paths: {home: /tmp/mdjobs-testbox, data: null, scratch: null}
+  python: {modules: [], venv: /tmp/mdjobs-testbox/venv}
+  engines:
+    mock: {cmd: "{python} {repo}/tests/mocks/mock_engine.py"}
+  maxh: 8000
+
+mirfakts:
+  detect: {hostname: ["^mirfak"]}
+  scheduler: slurm
+  accounting: false                      # sacct disabled -> status = squeue + state.json
+  slurm: {partition: gpu, gres: "gpu:1", cpus_per_task: 8, time: null, extra: []}
+  paths:
+    home: <home dir>
+    data: null                           # no data area: results_to: data is refused here
+    scratch: null                        # null = run in place (no staging)
+  python:
+    modules: []
+    venv: <path to venv>                 # created from that Python; `pip install -e <repo>`
+  engines:
+    amber:
+      modules: []
+      amber_home: /Soft/AMBER/pmemd26
+    gromacs:
+      modules: [cuda/12.8, GROMACS/2026.4-plumed2.10.1]
+      gmx: /Soft/GROMACS/gromacs-2026.4-plumed/bin/gmx_mpi
+      plumed: true
+      env: {PLUMED_KERNEL: /Soft/PLUMED/plumed-2.10.2/src/lib/libplumedKernel.so}
+    cpptraj: {path: /Soft/conda_mcanyelles/envs/AmberTools/bin/cpptraj}
+  maxh: 8000
+  analysis: {nice: 19, omp_threads: 1, detach: true}
+
+csuc:
+  detect: {hostname: ["<login pattern>", "<compute pattern>"]}
+  scheduler: slurm
+  accounting: true
+  slurm: {partition: <gpu partition>, gres: "gpu:1", cpus_per_task: 8, time: "24:00:00", extra: ["--signal=B:USR1@900"]}
+  paths: {home: <home>, data: $DATA, scratch: $SCRATCH}     # env vars are expanded inside the job
+  python: {modules: [<python module>], venv: <venv path>}
+  engines:
+    gromacs:
+      modules: [gcc/13.3.0, cuda/12.4.1, openmpi/5.0.3, gromacs/2026.1]
+      ld_library_path_prepend: [/prod/gcc-13.3.0/gcc/lib64, /prod/cuda-12.4.1/cuda/targets/x86_64-linux/lib]
+      plumed: true
+      login_node_runs_engine: false
+    amber: {modules: [<amber module>]}
+  staging: {results_to: data}
+  maxh: 23.3
+
+picard:
+  detect: {hostname: ["<pattern>"]}
+  scheduler: slurm
+  paths: {home: <home>}
+  # same keys as above; any engine not listed is simply not available on this machine

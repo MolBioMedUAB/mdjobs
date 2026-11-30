@@ -1,0 +1,1 @@
+rendered 7 inputs for solution into inputs/  (solute :1-34000; backbone mask ":673-677 | :1-672@CA,C,N"; CA mask ":673-677 | :1-672@CA")

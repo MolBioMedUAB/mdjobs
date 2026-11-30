@@ -1,0 +1,4 @@
+gamd/10_GaMD_Prod_001.gamd.log: 400 rows, dV mean 18.16 sd 3.95 max 29.16 kcal/mol   header: #Time-step(ps)  Total-Nsteps Pot-Energy Dih-Energy ... (synthetic fixture)
+gamd/10_GaMD_Prod_002.gamd.log: 400 rows, dV mean 18.12 sd 3.83 max 28.43 kcal/mol   header: # ntwx  total_nstep  Total-Energy  Potential-Energy  Kinetic-Energy  Dihedral-Energy  Boost-Energy-P
+wrote w.dat: 790 frames; dV mean 18.11, sd 3.87, max 29.16 kcal/mol; Kish ESS of exp(dV/kT) = 5 (0.6% of frames)
+check: sd(dV) should be close to / below sigma0 (6 kcal/mol default); a much larger value means the cumulant PMF is unreliable.

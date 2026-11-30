@@ -1,0 +1,15 @@
+ NPT 1 ns, semi-isotropic (surface tension 0), restraints 5 kcal/mol/A2 on protein backbone N,CA,C (1-672) + hetero residues 673-677; lipids free
+ &cntrl
+   imin=0, ntx=5, irest=1,
+   ntc=2, ntf=2, tol=0.0000001,
+   nstlim=500000, ntt=3, gamma_ln=1.0,
+   temp0=310.0,
+   ntpr=5000, ntwr=500000, ntwx=5000,
+   dt=0.002, ig=-1,
+   ntr=1, restraint_wt=5.0, restraintmask=':673-677 | :1-672@CA,C,N',
+   ntb=2, cut=10.0, ioutfm=1, ntxo=2,
+   ntp=3, csurften=3, gamma_ten=0.0, ninterface=2,
+ /
+ &ewald
+  skinnb=3.0,
+ /

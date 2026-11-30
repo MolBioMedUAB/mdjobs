@@ -1,0 +1,1097 @@
+{
+ "cases": {
+  "check_equil/error_no_files": {
+   "argv": [
+    "check_equil.py",
+    "--glob",
+    "nothing_*.out"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {}
+  },
+  "check_equil/fail_drift": {
+   "argv": [
+    "check_equil.py",
+    "--glob",
+    "equil/07_Prod_*.out",
+    "--window-ns",
+    "75",
+    "--blocks",
+    "6",
+    "--temp",
+    "310",
+    "--out",
+    "equil_check.txt",
+    "--tsv-out",
+    "series.tsv"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {
+    "equil_check.txt": "907f5fa5508088caeb9bfa47fcb13a4d01e5d8d299a33ceeba19a552e37602a8",
+    "series.tsv": "4ada735313d127c6b7f93ca334f746405c4ed751690e3fbae9424fe37ba73b24"
+   }
+  },
+  "check_equil/fail_temperature": {
+   "argv": [
+    "check_equil.py",
+    "--glob",
+    "equil/07_Prod_*.out",
+    "--window-ns",
+    "75",
+    "--blocks",
+    "6",
+    "--temp",
+    "310",
+    "--out",
+    "equil_check.txt",
+    "--tsv-out",
+    "series.tsv"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {
+    "equil_check.txt": "eb7137a4e765011321cbc446ac253785dc2ce8f9922bae07b36248600931690d",
+    "series.tsv": "e38b29b4967bd22e5cb74f7ce09fcec73dad435e301f08d7846723f45d194e10"
+   }
+  },
+  "check_equil/not_evaluable_empty_block": {
+   "argv": [
+    "check_equil.py",
+    "--glob",
+    "equil/07_Prod_*.out",
+    "--blocks",
+    "80"
+   ],
+   "env": {},
+   "exit": 2,
+   "files": {}
+  },
+  "check_equil/not_evaluable_short": {
+   "argv": [
+    "check_equil.py",
+    "--glob",
+    "equil/07_Prod_*.out",
+    "--window-ns",
+    "75",
+    "--blocks",
+    "6",
+    "--temp",
+    "310",
+    "--out",
+    "equil_check.txt",
+    "--tsv-out",
+    "series.tsv"
+   ],
+   "env": {},
+   "exit": 2,
+   "files": {
+    "series.tsv": "555718f30fa38e525e2545e9b6dfed85b7f6fb1e561e0a11686545afee14c41a"
+   }
+  },
+  "check_equil/pass": {
+   "argv": [
+    "check_equil.py",
+    "--glob",
+    "equil/07_Prod_*.out",
+    "--window-ns",
+    "75",
+    "--blocks",
+    "6",
+    "--temp",
+    "310",
+    "--out",
+    "equil_check.txt",
+    "--tsv-out",
+    "series.tsv"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "equil_check.txt": "eac1e1f211c19bd36b18e753a870687497c3d874e13311c568a888851fea4530",
+    "series.tsv": "c4699b26709bb6d6509300acef262e24e391bc6d28fba00e6b8da8a522bbf5a1"
+   }
+  },
+  "check_equil/pass_from_tsv_end_ns": {
+   "argv": [
+    "check_equil.py",
+    "--tsv",
+    "series.tsv",
+    "--window-ns",
+    "60",
+    "--blocks",
+    "5",
+    "--end-ns",
+    "90",
+    "--out",
+    "r.txt"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "r.txt": "42cc221f1da87e0db04f46144a13e1088cc1c5fe5e41abb156b40460f880ed07"
+   }
+  },
+  "gamd_inputs/error_dt_too_long": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {}
+  },
+  "gamd_inputs/membrane_npt_dual": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd",
+    "--mode",
+    "dual",
+    "--ensemble",
+    "npt"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_GaMD_Equil.in": "b5fc9ab07c0d941a043a7a9ebc781ad809b1737afb8de54a420509d948dcaa96",
+    "gamd/10_GaMD_Prod.in": "7ff135bd5ca859bd0a7c77b1564580fa91704389117b2db4119727f436d7bac8"
+   }
+  },
+  "gamd_inputs/membrane_nvt_dual": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd",
+    "--ensemble",
+    "nvt"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_GaMD_Equil.in": "1a91f6df129690b5d7db7f08390aa5bd85cd2e7defaedb4395466cb8779a6f56",
+    "gamd/10_GaMD_Prod.in": "dd6b8827a1e3fffe050cfcf2a6fb581bdf9075f8769d8a0af409427183e351e4"
+   }
+  },
+  "gamd_inputs/solution_npt_dual_default_ensemble": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_GaMD_Equil.in": "87a110563ffb4afae06e1e1282fe8c911d1a889f39113b0a4f66994b6527c579",
+    "gamd/10_GaMD_Prod.in": "2cd10495dfdc4416f72a2fbd169a17b7c6641883a0d673fee430a6a48a5c9798"
+   }
+  },
+  "gamd_inputs/solution_nvt_dih_windows": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd",
+    "--mode",
+    "dih",
+    "--sigma0D",
+    "4.0",
+    "--iE",
+    "2",
+    "--cmd-aves",
+    "5",
+    "--eb-aves",
+    "5",
+    "--prep-aves",
+    "1",
+    "--ensemble",
+    "nvt"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_GaMD_Equil.in": "d23a91e668655d0987a09bd7de9d15abc380b0098babd15058ba0909afa826a3",
+    "gamd/10_GaMD_Prod.in": "e3521ab8d17ad849674f4d4d1a62e2390ede3ce270be1a7af1adcff399c631c2"
+   }
+  },
+  "gamd_inputs/solution_nvt_dual": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd",
+    "--mode",
+    "dual",
+    "--ensemble",
+    "nvt"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_GaMD_Equil.in": "8773420c3f3ae6c7232f1076a9e2c901f55cf4a554d18fa0d7154b186364393d",
+    "gamd/10_GaMD_Prod.in": "1425fd333dfc01b8ba5c1c689ef4324bc25bd779a970d9bcf672a093e22d8b9d"
+   }
+  },
+  "gamd_inputs/solution_nvt_dualnb_ntave1000_names": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd",
+    "--mode",
+    "dualnb",
+    "--ntave",
+    "1000",
+    "--ensemble",
+    "nvt",
+    "--traj-ps",
+    "50",
+    "--equil-name",
+    "09_E",
+    "--prod-name",
+    "10_P"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_E.in": "56b35b08915b05b212cdbe275e190c9a3cdc4b82cc97a746c347d07b4293b669",
+    "gamd/10_P.in": "a1df0c0f03adc270e6350603e702cf20d028f35cb1e0bae5e0a9629a92391c15"
+   }
+  },
+  "gamd_inputs/solution_nvt_tot_sigma5": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd",
+    "--mode",
+    "tot",
+    "--sigma0P",
+    "5.0",
+    "--ensemble",
+    "nvt"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_GaMD_Equil.in": "3a7f3a6703a9ac525ceccf306663a6aa83bc8e698a5e1c59d8c99c40d7df6f6b",
+    "gamd/10_GaMD_Prod.in": "bf6078ce058a04c93e40973ee0dcc3e110030d8f72c00487396e5562bf7f8a53"
+   }
+  },
+  "gamd_inputs/warn_monte_carlo_barostat": {
+   "argv": [
+    "gamd_inputs.py",
+    "--like",
+    "inputs/07_Prod.in",
+    "--parm",
+    "mini.parm7",
+    "--outdir",
+    "gamd",
+    "--ensemble",
+    "npt"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "gamd/09_GaMD_Equil.in": "3f7c2114e54bf468831cce68602327837d066b4f9b6f92e152df8df02721646b",
+    "gamd/10_GaMD_Prod.in": "fe5026da165d6eed5eaf564a9386f129b1219887810257c3fad9c8f13331881e"
+   }
+  },
+  "gamd_reweight/error_pmf_row_mismatch": {
+   "argv": [
+    "gamd_reweight.py",
+    "pmf",
+    "--weights",
+    "weights.dat",
+    "gamd/cv_short.dat",
+    "gamd/cv.dat",
+    "--cvcol",
+    "2",
+    "--temp",
+    "310",
+    "--bins",
+    "20",
+    "--cutoff",
+    "5",
+    "--out",
+    "pmf"
+   ],
+   "env": {},
+   "exit": 2,
+   "files": {}
+  },
+  "gamd_reweight/error_prep_no_files": {
+   "argv": [
+    "gamd_reweight.py",
+    "prep",
+    "--logs",
+    "nothing*.log",
+    "--temp",
+    "310"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {}
+  },
+  "gamd_reweight/pmf_2d_cumulant": {
+   "argv": [
+    "gamd_reweight.py",
+    "pmf",
+    "--weights",
+    "weights.dat",
+    "--cv",
+    "gamd/cv.dat",
+    "--cvcol",
+    "2",
+    "--temp",
+    "310",
+    "--bins",
+    "20",
+    "--cutoff",
+    "5",
+    "--out",
+    "pmf",
+    "--cv2",
+    "gamd/cv2.dat",
+    "--cvcol2",
+    "2",
+    "--bins",
+    "8",
+    "--cutoff",
+    "3"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "pmf_pmf.dat": "e62280dc1d415892bf63d20814429a77089c6ee05c7b832463223fd4417b63e6"
+   }
+  },
+  "gamd_reweight/pmf_cumulant": {
+   "argv": [
+    "gamd_reweight.py",
+    "pmf",
+    "--weights",
+    "weights.dat",
+    "--cv",
+    "gamd/cv.dat",
+    "--cvcol",
+    "2",
+    "--temp",
+    "310",
+    "--bins",
+    "20",
+    "--cutoff",
+    "5",
+    "--out",
+    "pmf"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "pmf_pmf.dat": "4464b6ff523a3ef4b068e4b9892a77b3d96577d26bf634060989a01e42643a13"
+   }
+  },
+  "gamd_reweight/pmf_exp": {
+   "argv": [
+    "gamd_reweight.py",
+    "pmf",
+    "--weights",
+    "weights.dat",
+    "--cv",
+    "gamd/cv.dat",
+    "--cvcol",
+    "2",
+    "--temp",
+    "310",
+    "--bins",
+    "20",
+    "--cutoff",
+    "5",
+    "--out",
+    "pmf",
+    "--method",
+    "exp"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "pmf_pmf.dat": "66998e0acac1d63ff94e7583d9349d6c8f4e16c52669d807f6fb899392490199"
+   }
+  },
+  "gamd_reweight/pmf_none": {
+   "argv": [
+    "gamd_reweight.py",
+    "pmf",
+    "--weights",
+    "weights.dat",
+    "--cv",
+    "gamd/cv.dat",
+    "--cvcol",
+    "2",
+    "--temp",
+    "310",
+    "--bins",
+    "20",
+    "--cutoff",
+    "5",
+    "--out",
+    "pmf",
+    "--method",
+    "none"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "pmf_pmf.dat": "e4cc440e33d3206e9c7fe08a280a0b9f3de93e5640b7fcd7e20eb266b558ba45"
+   }
+  },
+  "gamd_reweight/pmf_range_blocks": {
+   "argv": [
+    "gamd_reweight.py",
+    "pmf",
+    "--weights",
+    "weights.dat",
+    "--cv",
+    "gamd/cv.dat",
+    "--cvcol",
+    "2",
+    "--temp",
+    "310",
+    "--bins",
+    "20",
+    "--cutoff",
+    "5",
+    "--out",
+    "pmf",
+    "--range",
+    "1",
+    "5",
+    "--blocks",
+    "2",
+    "--emax",
+    "8"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "pmf_pmf.dat": "47c58b35aa93a29a9d0adb04bc161dd6f64d28e9afd2ed0c379f67958c151f15"
+   }
+  },
+  "gamd_reweight/prep": {
+   "argv": [
+    "gamd_reweight.py",
+    "prep",
+    "--logs",
+    "gamd/10_GaMD_Prod_*.gamd.log",
+    "--temp",
+    "310",
+    "--out",
+    "weights.dat"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "weights.dat": "19183edb7ee940f3d814ce178521646a7a10cf2c3f2cecdbbe579588be679e65"
+   }
+  },
+  "gamd_reweight/prep_skip_cols": {
+   "argv": [
+    "gamd_reweight.py",
+    "prep",
+    "--logs",
+    "gamd/10_GaMD_Prod_*.gamd.log",
+    "--temp",
+    "310",
+    "--out",
+    "w.dat",
+    "--skip",
+    "10",
+    "--cols",
+    "7"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "w.dat": "03919135e16a7306f34a7ba3cc9ced213f8d5cb03b7b29b541496bee211d6615"
+   }
+  },
+  "make_plumed/1d_barrier_temperature_strides": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--barrier",
+    "100",
+    "--temperature",
+    "310",
+    "--state-stride",
+    "5000",
+    "--pace",
+    "500"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "0fd6d945159644e42538830add5dfcd660bedb24e9f600788d505b3e83374fd6"
+   }
+  },
+  "make_plumed/1d_default": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "23fc0ae8a8b6de0f793c8bd06b07969df3c854f7ad318ee4bcb5eaacaecc4619"
+   }
+  },
+  "make_plumed/1d_monitor_ranges": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--monitor-ranges",
+    "172-198 176-189 191-198",
+    "--barrier",
+    "100",
+    "--state-stride",
+    "5000"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "e9a75257d19dd02111537cdb270322ce9f01bcf8e97578d9cb857abbc9717ac3"
+   }
+  },
+  "make_plumed/2d": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--first",
+    "172",
+    "--last",
+    "180",
+    "--first2",
+    "185",
+    "--last2",
+    "193",
+    "--barrier",
+    "100",
+    "--state-stride",
+    "5000"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "f0f44ef0902dcd06729ce74fee23697d1f767144c2073665288ae31f25cb9f12"
+   }
+  },
+  "make_plumed/2d_with_monitors_and_windows": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--first",
+    "172",
+    "--last",
+    "180",
+    "--first2",
+    "185",
+    "--last2",
+    "193",
+    "--monitor-ranges",
+    "172-198",
+    "--monitor-windows",
+    "172-198",
+    "--barrier",
+    "100"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "6ddf0921718c3a8799c975dcbe8ea8cd1065b3dbdcf7899223dc2631e39de4a3"
+   }
+  },
+  "make_plumed/ee_range_and_r0": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--ee-first",
+    "175",
+    "--ee-last",
+    "195",
+    "--r0",
+    "0.1",
+    "--sigma-min",
+    "0.2",
+    "--colvar-stride",
+    "250"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "e09435daeadf14ebd9ddacc42fa0c84beafbace941944d08312fcb5cadd46d48"
+   }
+  },
+  "make_plumed/error_no_fe1_residue": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "nofe.gro",
+    "--outdir",
+    "out"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {}
+  },
+  "make_plumed/restart": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--restart",
+    "--barrier",
+    "100",
+    "--state-stride",
+    "5000"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "bf30cf072045776c554d93da83d48399854f390cc86b07088dc9ce5321cb21d4"
+   }
+  },
+  "make_plumed/unbiased_monitor": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--monitor",
+    "--state-stride",
+    "5000",
+    "--monitor-ranges",
+    "172-198 176-189",
+    "--monitor-windows",
+    "172-198"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "315ab5516e19333b84a72a473fb70bbbb4a6df5139f7efeeacc2651cb5aafd4c"
+   }
+  },
+  "make_plumed/variant_ha1_lessthan_2d_restart": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--gly",
+    "HA1",
+    "--cvarg",
+    "helix.lessthan",
+    "--first2",
+    "185",
+    "--last2",
+    "193",
+    "--restart",
+    "--flush",
+    "1000"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "60629ec7d7e412b9b30994edc71a556e9eb411e1bedd56d37de55a4307bcc271"
+   }
+  },
+  "make_plumed/variant_ha2_helix": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--gly",
+    "HA2",
+    "--cvarg",
+    "helix",
+    "--barrier",
+    "100"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "1077b516e5d61eddd68d8c016e36f59137788d20bbe76db73677e5f2580c4442",
+    "out/plumed.dat": "e6f56cad159dd3cb2d208ce98320abcecd01428be6f613898ef3f5f681213314"
+   }
+  },
+  "make_plumed/windows_only": {
+   "argv": [
+    "make_plumed.py",
+    "--gro",
+    "mini.gro",
+    "--outdir",
+    "out",
+    "--monitor-windows",
+    "172-198"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {
+    "out/molinfo_helix.pdb": "82c19ecd6356df58818c5741cf4550f7e4dce96c12f7533b7aa7ffc6d611e962",
+    "out/plumed.dat": "6eb55dc28120c67c8ae40dbf1c81fd55ee6df0632a3b6126dfa7ade253e7e022"
+   }
+  },
+  "render_inputs/error_bad_barostat": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "langevin",
+    "CUT": "10",
+    "HET_RES": "673-677",
+    "NSOLUTE": "34000",
+    "PROD_NS": "250",
+    "PROT_RES": "1-672",
+    "SYSTEM": "solution",
+    "TEMP": "310",
+    "TRAJ_PS": "100"
+   },
+   "exit": 1,
+   "files": {}
+  },
+  "render_inputs/error_bad_range": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "berendsen",
+    "CUT": "10",
+    "HET_RES": "673-677",
+    "NSOLUTE": "34000",
+    "PROD_NS": "250",
+    "PROT_RES": "1-x",
+    "SYSTEM": "solution",
+    "TEMP": "310",
+    "TRAJ_PS": "100"
+   },
+   "exit": 1,
+   "files": {}
+  },
+  "render_inputs/error_missing_env": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "berendsen",
+    "CUT": "10",
+    "HET_RES": "673-677",
+    "PROD_NS": "250",
+    "PROT_RES": "1-672",
+    "SYSTEM": "solution",
+    "TEMP": "310",
+    "TRAJ_PS": "100"
+   },
+   "exit": 1,
+   "files": {}
+  },
+  "render_inputs/membrane_berendsen": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "berendsen",
+    "CUT": "10",
+    "HET_RES": "673-677",
+    "NSOLUTE": "34000",
+    "PROD_NS": "250",
+    "PROT_RES": "1-672",
+    "SYSTEM": "membrane",
+    "TEMP": "310",
+    "TRAJ_PS": "100"
+   },
+   "exit": 0,
+   "files": {
+    "inputs/01_Min.in": "fa7d2527702997e8b2df047b1562ab0760a4021ccf96ea77e4ad7553f6f532ee",
+    "inputs/02_Min2.in": "62804f4284f75b654bb4464449a5587c31867bd67bc75390f25ece6bbd85cd83",
+    "inputs/03_Heat.in": "d5f526af5084eea00c18dbff209b172f57ce2fac6b69f47d202d152fe9c0407a",
+    "inputs/04_Heat2.in": "2be5c82563608320082894d561ee43fc309b6ceaed6745074fcafea3af96fb8c",
+    "inputs/05_Back.in": "76369520e2cb17f67bcac2796bf5d59bff7a8029ae7cbadd2811a0bc7247f1b8",
+    "inputs/06_Calpha.in": "cc5336c17fcc44dbca36eab86f99f1f2e83d2bc976e768cd3855c0ae21bb8010",
+    "inputs/07_Prod.in": "7c91b73de0b2969b22ccae4607c62de430ec3f86d1ea2b4c06941e36ca357e06",
+    "inputs/rendered.env": "6a82db82c0561c0ffc3e33bbdbc2189ba9d80ab5d101cf05b723fbff91707ddd"
+   }
+  },
+  "render_inputs/membrane_mc": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "mc",
+    "CUT": "10",
+    "HET_RES": "673-677",
+    "NSOLUTE": "34000",
+    "PROD_NS": "250",
+    "PROT_RES": "1-672",
+    "SYSTEM": "membrane",
+    "TEMP": "310",
+    "TRAJ_PS": "100"
+   },
+   "exit": 0,
+   "files": {
+    "inputs/01_Min.in": "fa7d2527702997e8b2df047b1562ab0760a4021ccf96ea77e4ad7553f6f532ee",
+    "inputs/02_Min2.in": "62804f4284f75b654bb4464449a5587c31867bd67bc75390f25ece6bbd85cd83",
+    "inputs/03_Heat.in": "d5f526af5084eea00c18dbff209b172f57ce2fac6b69f47d202d152fe9c0407a",
+    "inputs/04_Heat2.in": "2be5c82563608320082894d561ee43fc309b6ceaed6745074fcafea3af96fb8c",
+    "inputs/05_Back.in": "76369520e2cb17f67bcac2796bf5d59bff7a8029ae7cbadd2811a0bc7247f1b8",
+    "inputs/06_Calpha.in": "cc5336c17fcc44dbca36eab86f99f1f2e83d2bc976e768cd3855c0ae21bb8010",
+    "inputs/07_Prod.in": "62674c842fa2ce72cdf7908968e36753e56cc014d1aeb74be738f73c58b0da62",
+    "inputs/rendered.env": "5a083eb89098074091cabfec22befa420dd41c71c698ec6c2e2f187ade4a564d"
+   }
+  },
+  "render_inputs/solution_berendsen": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "berendsen",
+    "CUT": "10",
+    "HET_RES": "673-677",
+    "NSOLUTE": "34000",
+    "PROD_NS": "250",
+    "PROT_RES": "1-672",
+    "SYSTEM": "solution",
+    "TEMP": "310",
+    "TRAJ_PS": "100"
+   },
+   "exit": 0,
+   "files": {
+    "inputs/01_Min.in": "7eef9c4bd8d36bbf44e4711dc819ff69893bed2fc03516118ea52b5979d47a57",
+    "inputs/02_Min2.in": "3ffde8bdc3e13bffe597488d363cee299735d82c574fd606d1ddd3831403c1f6",
+    "inputs/03_Heat.in": "db7bfb18b2739c6f772be1834f0d0cb8dabf0fbc3418925a4ab80adea4a71b5f",
+    "inputs/04_Density.in": "8aca64bb1904a15866fd61a899b277a836e968ebe64f4d55aaa81c88de319553",
+    "inputs/05_Back.in": "28411ce5d78358e1353d6630fa9340250c75f765d1d5f7dd0b21c089aae43051",
+    "inputs/06_Calpha.in": "a5d2a5215f8bc4a240ad023b0c62b325ab98e6946ceb6192660d7f82629dba0f",
+    "inputs/07_Prod.in": "fe22238debbf5c5dd431c92cd36482e0b4d3d7d02b1f6ed09c628bc3d8a90ac6",
+    "inputs/rendered.env": "90703e7184f01bd11ceaf96790c1db8564c0e082ce739a98b4fbef381f7d1a67"
+   }
+  },
+  "render_inputs/solution_mc": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "mc",
+    "CUT": "10",
+    "HET_RES": "673-677",
+    "NSOLUTE": "34000",
+    "PROD_NS": "250",
+    "PROT_RES": "1-672",
+    "SYSTEM": "solution",
+    "TEMP": "310",
+    "TRAJ_PS": "100"
+   },
+   "exit": 0,
+   "files": {
+    "inputs/01_Min.in": "7eef9c4bd8d36bbf44e4711dc819ff69893bed2fc03516118ea52b5979d47a57",
+    "inputs/02_Min2.in": "3ffde8bdc3e13bffe597488d363cee299735d82c574fd606d1ddd3831403c1f6",
+    "inputs/03_Heat.in": "db7bfb18b2739c6f772be1834f0d0cb8dabf0fbc3418925a4ab80adea4a71b5f",
+    "inputs/04_Density.in": "8aca64bb1904a15866fd61a899b277a836e968ebe64f4d55aaa81c88de319553",
+    "inputs/05_Back.in": "28411ce5d78358e1353d6630fa9340250c75f765d1d5f7dd0b21c089aae43051",
+    "inputs/06_Calpha.in": "a5d2a5215f8bc4a240ad023b0c62b325ab98e6946ceb6192660d7f82629dba0f",
+    "inputs/07_Prod.in": "c8aa5dd2c36a93649a408277ed77ceed1f4033ffd5c14df35f5908e902362ef0",
+    "inputs/rendered.env": "d0517ea01e6619eca7d6dd59f754810a6cded9af40dcb352a6f2ce73889539c8"
+   }
+  },
+  "render_inputs/solution_no_het_other_temp": {
+   "argv": [
+    "render_inputs.py",
+    "inputs"
+   ],
+   "env": {
+    "BAROSTAT": "berendsen",
+    "CUT": "9",
+    "HET_RES": "none",
+    "NSOLUTE": "34000",
+    "PROD_NS": "1",
+    "PROT_RES": "1-672",
+    "SYSTEM": "solution",
+    "TEMP": "300",
+    "TRAJ_PS": "25"
+   },
+   "exit": 0,
+   "files": {
+    "inputs/01_Min.in": "222e04a6c05518aa95f48893802b4937c921a7fa954b73f2ed540959845fac72",
+    "inputs/02_Min2.in": "7bcc7d69acf1d839e0ac5f39bde0962ecc1f4478f72934e5fa8063aaabe3a471",
+    "inputs/03_Heat.in": "57eaed22382be53b1a6692907734432dba98ed703af5e7ebfeaa841ec43b65f4",
+    "inputs/04_Density.in": "9c7eab4c6e5c9b3813ae74c8e549314a823202f570ac1fb5944fa260d263873b",
+    "inputs/05_Back.in": "17b2f0c2a8af865e80904f84e8f8f8894c91d49661f3dc80e43dacd3d6427579",
+    "inputs/06_Calpha.in": "5b57f102e629fcfce71e4623913041c64a648c029bcf33d8c99015c30b077ae0",
+    "inputs/07_Prod.in": "04e751d618cb18ede3c39d2d3c363ddf7bbe07038bf580a27c18bd87373b9852",
+    "inputs/rendered.env": "8686f6419b60f4f86837583b5be049e0d398b14fa0bda19778d0fa72a11514ce"
+   }
+  },
+  "topo_info/check_het_none": {
+   "argv": [
+    "topo_info.py",
+    "mini.parm7",
+    "--check",
+    "1-6",
+    "none"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {}
+  },
+  "topo_info/check_ok": {
+   "argv": [
+    "topo_info.py",
+    "mini.parm7",
+    "--check",
+    "1-6",
+    "7-8"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {}
+  },
+  "topo_info/check_outside_solute": {
+   "argv": [
+    "topo_info.py",
+    "mini.parm7",
+    "--check",
+    "1-12",
+    "none"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {}
+  },
+  "topo_info/nsolute": {
+   "argv": [
+    "topo_info.py",
+    "mini.parm7",
+    "--nsolute"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {}
+  },
+  "topo_info/nsolute_interleaved_solvent": {
+   "argv": [
+    "topo_info.py",
+    "interleaved.parm7",
+    "--nsolute"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {}
+  },
+  "topo_info/nsolute_no_solvent": {
+   "argv": [
+    "topo_info.py",
+    "nosolvent.parm7",
+    "--nsolute"
+   ],
+   "env": {},
+   "exit": 1,
+   "files": {}
+  },
+  "topo_info/summary": {
+   "argv": [
+    "topo_info.py",
+    "mini.parm7"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {}
+  },
+  "topo_info/summary_interleaved_solvent": {
+   "argv": [
+    "topo_info.py",
+    "interleaved.parm7"
+   ],
+   "env": {},
+   "exit": 0,
+   "files": {}
+  }
+ },
+ "legacy_sha256": {
+  "check_equil": "e7e1e21c52315d78a8e5cd212764b6533b85d6bff9596f5a2606c8d7d44e8f74",
+  "gamd_inputs": "f3e0f0442b0b820ab770cf20f7d9d57ae42c0ab4272bb561236f8a98f5afd0d8",
+  "gamd_reweight": "284b5ce5fe39bcf72f051599f73c67b0cc94eee7f0bb3487833272e3341b9d3f",
+  "make_plumed": "0f95cb1e02083b4d50a56b6b0de5ef1faf0401f3091d1597da329802c5e40fbe",
+  "render_inputs": "4e1ed8c3be74e876b49a8ac495289a3b12b3849e6b2cfab6130c7477b6092d03",
+  "topo_info": "a9b8acb959f36b52aa0910db09c98ac64205052824ec495c780c7c9a7ddabc0e"
+ },
+ "note": "Golden outputs of the legacy helpers (CLAUDE.md \u00a79.1). Regenerate with tests/golden/capture_golden.py --update.",
+ "numpy": "2.5.5"
+}

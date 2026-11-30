@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mdjobs"
+version = "0.1.0"
+description = "YAML-driven configuration, submission and monitoring of MD jobs"
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2.5", "pyyaml>=6", "typer>=0.12"]
+
+[project.optional-dependencies]
+analysis = ["numpy", "matplotlib"]
+convert = ["parmed", "numpy", "scipy"]
+dev = ["pytest>=8", "ruff", "numpy"]
+
+[project.scripts]
+mdjobs = "mdjobs.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mdjobs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["realtop: needs real topologies (MDJOBS_REAL_TOP_DIR)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E731", "UP007", "UP006", "UP035", "UP037", "UP045", "B904", "B008", "E501"]

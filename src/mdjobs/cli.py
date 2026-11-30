@@ -1,0 +1,193 @@
+"""The `mdjobs` command line (CLAUDE.md §4). M0 provides validate, build, run, machine, methods and dev new-method.
+
+validate, build and machine never start an engine (rule 4): `mdjobs run` is the only command that does.
+Method-specific `mdjobs analyse <method> ...` subcommands come from MethodPlugin.cli().
+"""
+
+from __future__ import annotations
+
+import functools
+from pathlib import Path
+from typing import Optional
+
+import typer
+
+from .core import jobdir, log, machines, registry
+from .core.config import load_job
+from .core.errors import ExitCode, MdjobsError
+
+app = typer.Typer(
+    add_completion=False, no_args_is_help=True, help="YAML-driven configuration, submission and monitoring of MD jobs."
+)
+dev_app = typer.Typer(no_args_is_help=True, help="Developer commands.")
+analyse_app = typer.Typer(no_args_is_help=True, help="Analysis subcommands provided by the methods.")
+app.add_typer(dev_app, name="dev")
+
+MachineOpt = typer.Option(
+    None, "--machine", help="Machine name (default: $MDJOBS_MACHINE, else detected from machines.yaml)."
+)
+MachinesOpt = typer.Option(
+    None,
+    "--machines",
+    help="machines.yaml to use (default: $MDJOBS_MACHINES, <repo>/machines.yaml, ~/.config/mdjobs/).",
+)
+
+
+def guarded(fn):
+    """Turn MdjobsError into a one-line message and its exit code (2 for refused configuration, 1 for errors)."""
+
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):
+        try:
+            return fn(*a, **kw)
+        except MdjobsError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(int(e.exit_code))
+
+    return wrapper
+
+
+@app.command()
+@guarded
+def validate(
+    job_yaml: Path = typer.Argument(..., help="Job YAML"),
+    machine: Optional[str] = MachineOpt,
+    machines_file: Optional[Path] = typer.Option(None, "--machines", help="machines.yaml"),
+) -> None:
+    """Schema, machine capabilities and method checks. Never starts an engine."""
+    loaded = load_job(job_yaml, machines_file=machines_file, machine_name=machine)
+    issues = jobdir.core_issues(loaded)
+    typer.echo(
+        f"{loaded.yaml_path}: method {loaded.plugin.name} v{loaded.plugin.version}, machine {loaded.detected.name} "
+        f"({loaded.detected.rule})"
+    )
+    for i in issues:
+        typer.echo(str(i), err=i.severity == "error")
+    n_err = sum(i.severity == "error" for i in issues)
+    if n_err:
+        typer.echo(f"validation FAILED: {n_err} error(s)", err=True)
+        raise typer.Exit(int(ExitCode.CONFIG_REFUSED))
+    typer.echo("validation OK" + (f" ({len(issues)} warning(s))" if issues else ""))
+
+
+@app.command()
+@guarded
+def build(
+    job_yaml: Path = typer.Argument(..., help="Job YAML"),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Build into a non-empty directory of a different identity; hand-edited inputs are replaced (copies in .replaced/).",
+    ),
+    machine: Optional[str] = MachineOpt,
+    machines_file: Optional[Path] = typer.Option(None, "--machines", help="machines.yaml"),
+) -> None:
+    """Create or refresh the job directory (inputs/, job.resolved.yaml, identity.json). Never starts an engine."""
+    loaded = load_job(job_yaml, machines_file=machines_file, machine_name=machine)
+    issues = jobdir.core_issues(loaded)
+    for i in issues:
+        typer.echo(str(i), err=i.severity == "error")
+    if jobdir.has_errors(issues):
+        typer.echo("not building: fix the errors above (run `mdjobs validate` for the full list)", err=True)
+        raise typer.Exit(int(ExitCode.CONFIG_REFUSED))
+    rep = jobdir.build_job(loaded, force=force)
+    typer.echo(
+        f"built {rep.workdir}: {len(rep.written)} file(s) written"
+        + (f", {len(rep.kept)} hand-edited kept" if rep.kept else "")
+        + (f", {len(rep.replaced)} hand-edited replaced" if rep.replaced else "")
+    )
+    for w in rep.warnings:
+        log.warn(w)
+
+
+@app.command()
+def run(
+    workdir: Path = typer.Argument(..., help="Built job directory"),
+    smoke: bool = typer.Option(
+        False, "--smoke", help="Tiny version of every stage in <workdir>/dryrun (legacy DRY_RUN)."
+    ),
+    allow_config_change: bool = typer.Option(
+        False, "--allow-config-change", help="Continue although the identity changed."
+    ),
+) -> None:
+    """JOB-SIDE entry point (called by submit.sbatch): runs the stages. The only command that starts an engine."""
+    from .core.runner import Runner
+
+    raise typer.Exit(Runner(workdir, smoke=smoke, allow_config_change=allow_config_change).run())
+
+
+@app.command()
+@guarded
+def machine(
+    check: bool = typer.Option(False, "--check", help="Also verify that configured paths exist (no engine is called)."),
+    name: Optional[str] = typer.Option(None, "--machine", help="Machine name"),
+    machines_file: Optional[Path] = typer.Option(None, "--machines", help="machines.yaml"),
+) -> None:
+    """Show the detected machine, the rule that matched, paths, engines and capabilities."""
+    det = machines.detect_machine(machines_file, name)
+    m = det.machine
+    typer.echo(f"machine: {det.name}\nrule:    {det.rule}\nfile:    {det.file}")
+    typer.echo(f"paths:   home={machines.expand(m.paths.home)} data={m.paths.data} scratch={m.paths.scratch}")
+    typer.echo(f"engines: {', '.join(sorted(m.model_dump(exclude_none=True)['engines'])) or '(none)'}")
+    typer.echo(f"capabilities: {', '.join(sorted(m.capabilities())) or '(none)'}")
+    if check:
+        bad = 0
+        for status, key, detail in machines.check_machine(det.name, m):
+            typer.echo(f"  [{status:10s}] {key}: {detail}")
+            bad += status == "MISSING"
+        if bad:
+            typer.echo(
+                f"machine --check: {bad} configured path(s) missing on this host (machine '{det.name}')", err=True
+            )
+            raise typer.Exit(1)
+        typer.echo("machine --check: OK (existence of paths only; no engine was called)")
+
+
+@app.command()
+@guarded
+def methods(all_: bool = typer.Option(False, "--all", help="Include private methods such as the template.")) -> None:
+    """List registered methods, their engines, versions and example YAMLs."""
+    for p in registry.all_plugins(include_private=all_):
+        mod = __import__(type(p).__module__.rsplit(".", 1)[0], fromlist=["x"])
+        ex = sorted((Path(mod.__file__).parent / "examples").glob("*.yaml"))
+        typer.echo(
+            f"{p.name:16s} v{p.version:6s} engines={','.join(sorted(p.engines)):16s} examples={', '.join(e.name for e in ex) or '-'}"
+        )
+
+
+@dev_app.command("new-method")
+@guarded
+def new_method(
+    name: str = typer.Argument(..., help="Method name (lowercase, digits, _)"),
+    engine: str = typer.Option(..., "--engine", help="mock | amber | gromacs | gromacs_plumed"),
+    kind: str = typer.Option("all", "--kind", help="engine | segmented | checkpointed | generate-check | probe | all"),
+    root: Optional[Path] = typer.Option(None, "--root", help="Repository root (default: this checkout)"),
+) -> None:
+    """Scaffold methods/NAME from methods/_template (+ tests stub and METHOD.md)."""
+    from .scaffold import scaffold
+
+    files = scaffold(name, engine, kind, root)
+    typer.echo(f"scaffolded method '{name}' ({kind}, engine {engine}): {len(files)} file(s)")
+    for f in files:
+        typer.echo(f"  {f}")
+    typer.echo(
+        "next: write the method card (METHOD.md) and get it approved before any code (docs/ADDING_A_METHOD.md §1)"
+    )
+
+
+def _mount_analysis() -> None:
+    try:
+        for p in registry.all_plugins(include_private=False):
+            sub = p.cli()
+            if sub is not None:
+                analyse_app.add_typer(sub, name=p.name)
+    except MdjobsError:
+        pass
+    if analyse_app.registered_groups:
+        app.add_typer(analyse_app, name="analyse")
+
+
+_mount_analysis()
+
+if __name__ == "__main__":  # pragma: no cover
+    app()

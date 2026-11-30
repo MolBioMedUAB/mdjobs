@@ -95,13 +95,20 @@ class Harness:
     def raw_example(self) -> dict:
         return yaml.safe_load((self.src_examples / self.example).read_text())
 
+    def base_example(self) -> dict:
+        """The example with the conformance.yaml `quick` reductions, so that a full mock run takes seconds."""
+        raw = self.raw_example()
+        for path, value in self.hints.get("quick", {}).items():
+            set_dotted(raw, path, value)
+        return raw
+
     def write_job(self, mutations: dict | None = None, tag: str | None = None) -> Path:
         """A copy of the example (and its data files) with dotted-key mutations; each call gets its own directory and workdir."""
         self.count += 1
         tag = tag or f"j{self.count}"
         d = self.tmp / tag
         shutil.copytree(self.src_examples, d, dirs_exist_ok=True)
-        raw = self.raw_example()
+        raw = self.base_example()
         raw["workdir"] = "{home}/jobs/" + tag + "/rep{replica}"
         for k, v in (mutations or {}).items():
             set_dotted(raw, k, v)

@@ -77,7 +77,7 @@ src/mdjobs/
     amber.py  gromacs.py             # later: openmm.py
   blocks/                            # reusable, engine-aware building blocks; methods compose these
     tokens.py                        # @TOKEN@ rendering shared by every engine
-    amber/      config.py topology.py namelist.py render.py stage.py (one pmemd run) equilibration.py (01..07 chain)
+    amber/      job.py (validate/build/identity/outputs/progress shared by cmd and gamd) config.py topology.py namelist.py render.py stage.py (one pmemd run) equilibration.py (01..07 chain)
                 segments.py sanity.py gate.py boost.py (GaMD family; 09/10 inputs are written at build)
                 templates/{solution,membrane}/ (the shared 01..07 inputs, byte-identical to legacy)
     gromacs/    topology.py mdp.py grompp.py equilibration.py (em1..equil chain) preflight.py site_report.py

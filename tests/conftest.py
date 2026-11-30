@@ -21,6 +21,9 @@ def _clean_env(monkeypatch):
         "MOCK_KILL_PARENT",
         "MOCK_WALLTIME_UNITS",
         "MOCK_REJECT_VARIANTS",
+        "MOCK_FAIL_STAGE",
+        "MOCK_BLOWUP_STAGE",
+        "MOCK_RELAX_NS",
     ):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("HOME", str(Path(os.environ.get("TMPDIR", "/tmp")) / "mdjobs-test-home-does-not-exist"))

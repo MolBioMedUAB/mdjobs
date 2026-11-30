@@ -37,6 +37,10 @@ def check_examples_validate(h):
         loaded = h.load(p)
         issues = jobdir.core_issues(loaded)
         assert not jobdir.has_errors(issues), [str(i) for i in issues]
+        unreduced = p.parent / "unreduced.yaml"  # the example exactly as written must validate too
+        unreduced.write_text(ex.read_text())
+        issues = jobdir.core_issues(h.load(unreduced))
+        assert not jobdir.has_errors(issues), [str(i) for i in issues]
         # a typo in ANY key fails
         raw = yaml.safe_load(ex.read_text())
         for path in _all_key_paths(raw):
@@ -151,8 +155,7 @@ def check_identity(h):
         wd = h.build(p)
         assert h.run(wd) == 0
         before = set(h.snapshot(wd))
-        raw = h.raw_example()
-        longer = get_dotted(raw, hint["path"]) * hint["factor"]
+        longer = get_dotted(h.base_example(), hint["path"]) * hint["factor"]
         q = h.write_job({hint["path"]: longer}, tag="len")
         h.build(q)
         assert h.run(wd) == 0

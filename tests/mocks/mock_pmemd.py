@@ -4,6 +4,7 @@ the GaMD and -ref rules, writes .out/.rst7/.nc/.mdinfo (+ gamd.log, gamd-restart
 
 Environment knobs (STAGE values are substrings of the -i file name):
   MOCK_LOG=FILE                    one JSON line per call (argv, label)
+  MOCK_KILL_PARENT=NAME            after the call of stage NAME, SIGKILL the parent (the runner): a crash between stages
   MOCK_FAIL_STAGE=S                exit 1
   MOCK_BLOWUP_STAGE=S              second half of the output: VOLUME ****, density 0.515
   MOCK_SLOW_BLOWUP_STAGE=S         the same, then stays alive MOCK_SLOW_SECONDS (20): the watchdog must stop it
@@ -22,6 +23,7 @@ import json
 import os
 import random
 import re
+import signal
 import sys
 import time
 
@@ -158,7 +160,9 @@ def main(a):
         fh.write(f"mock t={t1}\nrestart after {label} {digest}\n")
     with open(g("-inf") or "mdinfo", "w") as fh:
         fh.write("mdinfo\n")
-    print(f"mock pmemd {label} done")
+    print(f"mock pmemd {label} done", flush=True)
+    if os.environ.get("MOCK_KILL_PARENT") == label:
+        os.kill(os.getppid(), signal.SIGKILL)
     return 0
 
 

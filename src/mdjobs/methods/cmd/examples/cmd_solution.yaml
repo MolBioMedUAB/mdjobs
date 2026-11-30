@@ -1,0 +1,30 @@
+# Conventional MD of a solution system (equilibration, 07 unrestrained stage, stabilization gate). Legacy defaults.
+# The topology here is a tiny placeholder; point system.prmtop / system.inpcrd at your model.
+schema: 1
+name: example_cmd_solution_rep1
+method: cmd
+replica: 1
+workdir: "{home}/md/example/cmd_solution/rep{replica}"
+system:
+  type: solution
+  prmtop: example.parm7
+  inpcrd: example.rst7
+  protein_residues: 1-6
+  het_residues: 7-8
+  nsolute: auto
+md:
+  temp_k: 310.0
+  cut_a: 10.0
+  barostat: berendsen            # mc is allowed for cmd, with a warning
+  traj_ps: 100
+  prod_ns: 250
+  seg_ns: 25
+  dens_chunks: 5
+  chunked_stages: [Density]
+  cpu_stages: []
+  max_box_restarts: 5
+  save_coords: true
+  pdb_mask: null
+sanity: {enabled: true, watch_s: 120, density_min: 0.90, density_max: 1.20}
+gate: {enabled: true, window_ns: 75, blocks: 6, extend_ns: 0}
+slurm: {time: "7-00:00:00", cpus_per_task: 8, gpus: 1, partition: null}

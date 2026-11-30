@@ -9,6 +9,9 @@ testbox:
   python: {modules: [], venv: /tmp/mdjobs-testbox/venv}
   engines:
     mock: {cmd: "{python} {repo}/tests/mocks/mock_engine.py"}
+    amber:
+      pmemd_cpu: "{python} {repo}/tests/mocks/mock_pmemd.py --device cpu"
+      pmemd_gpu: "{python} {repo}/tests/mocks/mock_pmemd.py --device gpu"
   maxh: 8000
 
 mirfakts:

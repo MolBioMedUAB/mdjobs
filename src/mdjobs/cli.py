@@ -175,6 +175,11 @@ def new_method(
     typer.echo(f"scaffolded method '{name}' ({kind}, engine {engine}): {len(files)} file(s)")
     for f in files:
         typer.echo(f"  {f}")
+    if engine != "mock":
+        typer.echo(
+            f"note: the scaffolded stages still call the mock engine's operations; replace them with blocks for '{engine}' "
+            "before running the conformance tests"
+        )
     typer.echo(
         "next: write the method card (METHOD.md) and get it approved before any code (docs/ADDING_A_METHOD.md §1)"
     )

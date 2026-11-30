@@ -1,0 +1,5 @@
+# Hints for the generic conformance tests. `quick` is applied to the example before it is built and run (tiny but complete).
+example: gamd_solution.yaml
+quick: {md.prod_ns: 4, md.seg_ns: 2, md.dens_chunks: 2, gate.window_ns: 4, gamd.prod_ns: 4}
+identity_mutation: {path: md.temp_k, value: 300.0}
+length_mutation: {path: gamd.prod_ns, factor: 2}

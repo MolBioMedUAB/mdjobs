@@ -185,3 +185,16 @@ on the data (a segment run again is gated again); leftover restart/output of an 
 restart chaining; legacy did not refuse).
 
 Also: golden `stderr` made independent of the checkout location (the golden test failed in any other folder).
+
+## M2 — methods `cmd` and `gamd` (implemented overnight, 2026-11-30)
+
+| area | files |
+|---|---|
+| shared | `blocks/amber/job.py`: job blocks, validate, build, identity, outputs (the new Amber staging whitelist), progress in ns |
+| methods | `methods/{cmd,gamd}/`: plugin, config, stages, METHOD.md (every default with provenance), examples (solution, membrane), conformance hints |
+| tests | `tests/methods/gamd/` (scenarios A-L, driver parity with `run_MD.sh`, 9 cases), `tests/methods/cmd/`, conformance for all three methods |
+
+- Examples ship a tiny placeholder topology; `conformance.yaml` gained a `quick` key (reductions applied before mock runs).
+- Driver parity: `*.mdin`, GaMD inputs and engine calls identical to `run_MD.sh` (solution, membrane, `cmd` with replica 3 and mc, uneven
+  segments with NPT, gate failure, gate extension, box restart, both smoke runs).
+- `cmd` has no `long:` block yet (M7). DEVIATIONS 34-36. Nothing run on a real engine.

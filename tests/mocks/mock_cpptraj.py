@@ -11,7 +11,10 @@ if os.environ.get("MOCK_CPPTRAJ_FAIL"):
     sys.exit(1)
 with open(sys.argv[sys.argv.index("-i") + 1]) as fh:
     script = fh.read()
+kept = "".join(
+    f"{x}\n" for x in script.splitlines() if x.startswith(("trajin", "strip", "trajout"))
+)  # no absolute paths
 for line in script.splitlines():
     if line.startswith("trajout "):
         with open(line.split()[1], "w") as fh:
-            fh.write("REMARK mock pdb\n" + script)
+            fh.write("REMARK mock pdb\n" + kept)

@@ -9,6 +9,7 @@ Environment knobs (STAGE values are substrings of the -i file name):
   MOCK_SLOW_BLOWUP_STAGE=S         the same, then stays alive MOCK_SLOW_SECONDS (20): the watchdog must stop it
   MOCK_LOW_DENSITY_STAGE=S         density 0.5 without any overflow
   MOCK_NAN_STAGE=S                 a NaN in the output
+  MOCK_NO_RESTART_STAGE=S          exit 0 without writing the restart
   MOCK_BOX_STAGE=S MOCK_BOX_TIMES=n  the first n calls of S stop with the box-change message (after writing a restart)
   MOCK_BOX_DELAY=seconds           before that restart is written (old bash compares file times in whole seconds)
   MOCK_NO_GAMD_RESTART=1           the GaMD equilibration writes no gamd-restart.dat
@@ -151,6 +152,8 @@ def main(a):
             if irg == "1" and os.environ.get("MOCK_REWRITE_GAMD_RESTART"):
                 with open("gamd-restart.dat", "w") as fh:
                     fh.write(f"rewritten {digest}\n")
+    if hit("MOCK_NO_RESTART_STAGE"):
+        return 0
     with open(rst, "w") as fh:
         fh.write(f"mock t={t1}\nrestart after {label} {digest}\n")
     with open(g("-inf") or "mdinfo", "w") as fh:

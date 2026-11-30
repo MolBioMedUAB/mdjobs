@@ -209,3 +209,13 @@ def test_density_ignores_the_averages_block():
     assert "left the window" in sanity.check("n", text, True, 1.02, 1.2)[0]
     assert sanity.check("n", text, False, 1.02, 1.2) == (None, None)
     assert "overflowed" in sanity.check("n", " VOLUME = ****\n", False, 0.9, 1.2)[0]
+
+
+def test_a_nan_density_is_outside_the_window():
+    assert "left the window" in sanity.check("n", " Density = 1.01\n Density = NaN\n", True, 0.9, 1.2)[0]
+
+
+def test_amber_home_may_contain_variables(monkeypatch):
+    monkeypatch.setenv("MDJ_SOFT", "/soft")
+    a = adapter(amber_home="$MDJ_SOFT/amber24")
+    assert a.command("gpu") == ["/soft/amber24/bin/pmemd.cuda"] and a.env() == {"AMBERHOME": "/soft/amber24"}

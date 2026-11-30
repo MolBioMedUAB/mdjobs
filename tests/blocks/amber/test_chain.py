@@ -2,6 +2,7 @@
 that exist at block level, plus box restarts, sanity failures, seeds, engine arguments and resume."""
 
 import json
+import os
 import re
 import shutil
 import time
@@ -26,6 +27,7 @@ KNOBS = (
     "MOCK_BOX_STAGE",
     "MOCK_BOX_TIMES",
     "MOCK_NAN_STAGE",
+    "MOCK_NO_RESTART_STAGE",
     "MOCK_LOW_DENSITY_STAGE",
     "MOCK_RELAX_NS",
     "MOCK_NO_GAMD_RESTART",
@@ -458,3 +460,51 @@ def test_missing_cpptraj_only_warns(a, capsys):
 def test_no_saved_coordinates_when_disabled(a):
     wd = a.build(a.job(gamd=None, md={"save_coords": False}))
     assert a.run(wd) == 0 and not (wd / "coords").exists()
+
+
+# ------------------------------------------------------------------------------------------ M1 review findings
+def test_gamd_lengths_follow_the_production_input(a):
+    wd = a.build(a.job())
+    f = wd / "inputs" / "10_GaMD_Prod.in"
+    f.write_text(f.read_text().replace("dt=0.002", "dt=0.001"))
+    assert a.run(wd) == 0
+    # 50 ns at 1 fs = 50,000,000 steps in segments of 25 ns = 25,000,000
+    assert "nstlim=25000000" in (wd / "10_GaMD_Prod_002.mdin").read_text()
+
+
+def test_gamd_inputs_with_different_ntave_are_refused(a, capsys):
+    wd = a.build(a.job())
+    f = wd / "inputs" / "10_GaMD_Prod.in"
+    f.write_text(f.read_text().replace("ntave=10000", "ntave=20000"))
+    assert a.run(wd) == 1
+    assert "ntave differs between" in capsys.readouterr().err
+    assert (wd / "09_GaMD_Equil.done").exists() and not (wd / "10_GaMD_Prod_001.done").exists()
+
+
+def test_the_gate_is_evaluated_again_when_the_segments_were_run_again(a, monkeypatch):
+    monkeypatch.setenv("MOCK_RELAX_NS", "80")
+    wd = a.build(a.job(md={"prod_ns": 100}))
+    assert a.run(wd) == 3
+    monkeypatch.delenv("MOCK_RELAX_NS")
+    for done in wd.glob("07_Prod_*.done"):
+        done.unlink()  # the user runs the same number of segments again
+    assert a.run(wd) == 0, "a stored STOP must not survive new data"
+    assert "RESULT: PASS" in (wd / "07_Prod.equil_check.txt").read_text()
+
+
+def test_a_leftover_restart_does_not_count_as_this_run(a, monkeypatch, capsys):
+    wd = a.build(a.job(gamd=None))
+
+    def kill(i, stage):
+        if stage.name == "06_Calpha":
+            raise SimulatedKill()
+
+    with pytest.raises(SimulatedKill):
+        a.run(wd, hooks=Hooks(after_stage=kill))
+    stale = wd / "07_Prod_001.rst7"
+    stale.write_text("mock t=1\nleft over\n")
+    os.utime(stale, (time.time() - 3600, time.time() - 3600))
+    monkeypatch.setenv("MOCK_NO_RESTART_STAGE", "07_Prod_001")
+    assert a.run(wd) == 1
+    assert "07_Prod_001.rst7 is older than 07_Prod_001.mdin" in capsys.readouterr().err
+    assert not (wd / "07_Prod_001.done").exists()

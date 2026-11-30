@@ -4,6 +4,7 @@ Tests system-level stabilization only (energy, box volume, density, thermostat),
 
 from __future__ import annotations
 
+import hashlib
 import math
 from pathlib import Path
 
@@ -110,6 +111,16 @@ def finished_segments(ctx: StageContext) -> list[str]:
     return sorted(p.name[: -len(".done")] for p in ctx.workdir.glob(f"{PROD_STAGE}_[0-9][0-9][0-9].done"))
 
 
+def data_digest(ctx: StageContext) -> str:
+    """Names and content of the data the gate evaluates, so that a segment that was run again is gated again."""
+    digest = hashlib.sha256()
+    for name in finished_segments(ctx):
+        out = ctx.path(f"{name}.out")
+        digest.update(f"{name}:".encode())
+        digest.update(hashlib.sha256(out.read_bytes()).digest() if out.is_file() else b"missing")
+    return digest.hexdigest()[:16]
+
+
 def gate_stage(chain, extend_stage) -> CheckStage:
     """The legacy gate loop as a CheckStage. `extend_stage(total_ns)` builds the production stage with a longer total."""
     gate, md = chain.gate, chain.md
@@ -152,7 +163,7 @@ def gate_stage(chain, extend_stage) -> CheckStage:
     def fingerprint(ctx: StageContext) -> str:
         return (
             f"{gate.enabled}|{gate.window_ns}|{gate.blocks}|{gate.extend_ns}|{md.temp_k}|{md.prod_ns}|{md.seg_ns}|"
-            f"{len(finished_segments(ctx))}|{ctx.smoke}"
+            f"{len(finished_segments(ctx))}|{data_digest(ctx)}|{ctx.smoke}"
         )
 
     return CheckStage(name="07_gate", check=check, fingerprint=fingerprint)

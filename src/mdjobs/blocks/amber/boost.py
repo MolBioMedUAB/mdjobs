@@ -271,8 +271,16 @@ def gamd_stages(chain: AmberChain) -> list[Stage]:
     def lengths(ctx: StageContext) -> tuple[int, int]:
         if ctx.smoke:
             return SMOKE_STEPS, SMOKE_STEPS
-        dt = number(ctx.path(f"inputs/{PROD_STAGE}.in").read_text(), "dt", f"{PROD_STAGE}.in")
-        ntave = int(number(ctx.path(f"inputs/{EQUIL}.in").read_text(), "ntave", f"{EQUIL}.in"))
+        # dt and ntave of the input the engine runs: 09/10 are written at build and may be edited by hand afterwards
+        prod = ctx.path(f"inputs/{PROD}.in").read_text()
+        dt = number(prod, "dt", f"{PROD}.in")
+        ntave = int(number(prod, "ntave", f"{PROD}.in"))
+        equil_ntave = int(number(ctx.path(f"inputs/{EQUIL}.in").read_text(), "ntave", f"{EQUIL}.in"))
+        if equil_ntave != ntave:
+            raise MdjobsError(
+                f"ntave differs between inputs/{EQUIL}.in ({equil_ntave}) and inputs/{PROD}.in ({ntave}): the GaMD statistics "
+                "window must be the same in both"
+            )
         return segment_steps(config.prod_ns, chain.md.seg_ns, dt, ntave)
 
     production = GamdSegments(

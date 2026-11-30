@@ -175,3 +175,13 @@ Final run for M1: `pytest -q` 274 passed; `ruff check` and `ruff format --check`
 
 DEVIATIONS 28–31 accepted. The gate now reads finished `07_Prod` segments only (row 32): in `run_MD.sh`, a job killed during a
 gate-extension segment could be resubmitted, gate on the partial segment and pass. Commit in parts; independent review of M1.
+
+## M1 review (2026-11-30, night)
+
+Independent read-only review: "approve with notes" (it ran no code and did not cover `proc.py`, identity/build or test quality).
+Fixed, each with a test: GaMD segment lengths read dt/ntave from `10_GaMD_Prod.in` (they came from 07/09); the gate cache is keyed
+on the data (a segment run again is gated again); leftover restart/output of an earlier attempt is rejected; a NaN density fails;
+`$VARS` in `amber_home` expand. For M2: `dens_chunks` and `chunked_stages` belong to the identity (changing them mid-run changes
+restart chaining; legacy did not refuse).
+
+Also: golden `stderr` made independent of the checkout location (the golden test failed in any other folder).

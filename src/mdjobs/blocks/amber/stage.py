@@ -136,6 +136,11 @@ class PmemdRun:
             )
         if not _nonempty(rst):
             return Decision.fail(f"{name}: no restart written")
+        for written in (rst, out_path):  # left over from an earlier, killed attempt?
+            if written.is_file() and written.stat().st_mtime_ns < mdin_path.stat().st_mtime_ns:
+                return Decision.fail(
+                    f"{name}: {written.name} is older than {name}.mdin: this run did not write it (leftover of an earlier attempt)"
+                )
         if sanity.numerical_problem(out):
             return Decision.fail(f"{name}: numerical problem in {name}.out")
         mdin = mdin_path.read_text()

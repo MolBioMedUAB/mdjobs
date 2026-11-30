@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.errors import MdjobsError
+from ..core.machines import expand
 from ..core.plugin import Issue, error
 from ..core.proc import EngineCall
 from .base import EngineAdapter
@@ -76,9 +77,14 @@ class AmberAdapter(EngineAdapter):
             ]
         return []
 
+    def _home(self) -> str | None:
+        """engines.amber.amber_home with $VARS expanded, else the AMBERHOME a module has set."""
+        e = self.machine.engines.amber
+        return expand(e.amber_home) if e and e.amber_home else os.environ.get("AMBERHOME")
+
     def env(self) -> dict[str, str]:
         e = self.machine.engines.amber
-        return {"AMBERHOME": e.amber_home} if e and e.amber_home else {}
+        return {"AMBERHOME": expand(e.amber_home)} if e and e.amber_home else {}
 
     def command(self, device: str) -> list[str]:
         e = self.machine.engines.amber
@@ -86,7 +92,7 @@ class AmberAdapter(EngineAdapter):
         if explicit:
             return _split(explicit)
         binary = "pmemd" if device == "cpu" else "pmemd.cuda"
-        home = e.amber_home or os.environ.get("AMBERHOME")
+        home = self._home()
         return [os.path.join(home, "bin", binary)] if home else [binary]
 
     def cpptraj_command(self) -> list[str] | None:
@@ -95,9 +101,7 @@ class AmberAdapter(EngineAdapter):
         if configured:
             argv = [configured.path] if Path(configured.path).is_file() else _split(configured.path)
         else:
-            home = (self.machine.engines.amber.amber_home if self.machine.engines.amber else None) or os.environ.get(
-                "AMBERHOME"
-            )
+            home = self._home()
             argv = [os.path.join(home, "bin", "cpptraj")] if home else ["cpptraj"]
         return argv if argv and shutil.which(argv[0]) else None
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 BOX_MESSAGE = "Periodic box dimensions have changed too much"
@@ -25,9 +26,10 @@ def density_range(out_text: str) -> tuple[float, float] | None:
             break
         if "Density" in line:
             try:
-                values.append(float(line.split()[-1]))
+                value = float(line.split()[-1])
             except ValueError:
-                values.append(0.0)  # as awk's $NF+0
+                value = 0.0  # as awk's $NF+0
+            values.append(value if math.isfinite(value) else 0.0)  # a NaN density is outside every window
     return (min(values), max(values)) if values else None
 
 

@@ -182,7 +182,9 @@ def test_watchdog_kills_a_hung_engine_stage(h, monkeypatch):
 
         return stages.EngineCall(argv=[sys.executable, "-c", "import time; time.sleep(30)"], label="hang")
 
-    st = stages.EngineStage(name="hang", build_call=bc, marker=stages.Marker("hang.done"), watch=(0.1, lambda p: True))
+    st = stages.EngineStage(
+        name="hang", build_call=bc, marker=stages.Marker("hang.done"), watch=(0.1, lambda ctx, p: True)
+    )
     monkeypatch.setattr(type(plug), "stages", lambda self, job: [st])
     t0 = time.time()
     assert h.run(wd) == 1 and time.time() - t0 < 20 and not (wd / "hang.done").exists()

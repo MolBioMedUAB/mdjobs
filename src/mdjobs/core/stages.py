@@ -189,7 +189,8 @@ class EngineStage(Stage):
 
     build_call(ctx) -> EngineCall   built through ctx.engine.call(...)
     on_result(ctx, result, attempt) -> Decision   optional: sanity checks, Amber box restarts (RETRY with a new call)
-    watch = (interval_s, fn(proc) -> bool)        optional watchdog; True kills the engine (legacy `****` watchdog)
+    watch = (interval_s, fn(ctx, proc) -> bool)   optional watchdog; True kills the engine (legacy `****` watchdog). It runs in a
+                                                  thread: read files under ctx.workdir, do not write state
     """
 
     name: str
@@ -208,6 +209,12 @@ class EngineStage(Stage):
     def declared_outputs(self, ctx: StageContext) -> list[str]:
         return list(self.outputs) + [self.marker.path]
 
+    def _bound_watch(self, ctx: StageContext):
+        if self.watch is None:
+            return None
+        interval, fn = self.watch
+        return interval, lambda proc: fn(ctx, proc)
+
     def run(self, ctx: StageContext) -> StageResult:
         miss = _missing(ctx, self.inputs)
         if miss:
@@ -218,7 +225,7 @@ class EngineStage(Stage):
         for attempt in range(self.max_attempts):
             if ctx.stop_requested:  # never start an engine after a stop request
                 return _interrupted(ctx, resumable=False)
-            res = ctx.run(call, watch=self.watch)
+            res = ctx.run(call, watch=self._bound_watch(ctx))
             if ctx.stop_requested:
                 return _interrupted(ctx, resumable=False)
             if self.on_result:

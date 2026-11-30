@@ -495,3 +495,20 @@ def test_05_cli_flag(h):
     assert CliRunner().invoke(app, ["build", str(p)]).exit_code == 2
     r = CliRunner().invoke(app, ["build", str(p), "--clear-stale"])
     assert r.exit_code == 0 and "--clear-stale" in r.output
+
+
+# ------------------------------------------------------------------------------------------ 11: watch(ctx, proc)
+def test_11_the_watch_callback_gets_the_context_of_the_run(h, monkeypatch):
+    wd = h.build(h.write_job())
+    seen = []
+
+    def build_call(ctx):
+        return EngineCall(argv=[sys.executable, "-c", "import time; time.sleep(30)"], label="w")
+
+    def watch(ctx, process):
+        seen.append((ctx.workdir.name, process.pid > 0))
+        return True
+
+    st = stages.EngineStage(name="w", build_call=build_call, marker=stages.Marker("w.done"), watch=(0.05, watch))
+    use_stages(monkeypatch, [st])
+    assert h.run(wd, smoke=True) == 1 and seen[0] == ("dryrun", True)

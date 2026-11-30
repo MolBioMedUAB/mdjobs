@@ -50,7 +50,7 @@ What can go wrong physically or numerically and how the runner detects it (e.g. 
 
 ## 2. Interview questions (ask all that the user has not answered; never guess physics)
 1. What is the scientific question, and which observable or free energy should come out?
-2. Which engine, and on which machines (profile capabilities)? Is the needed module or feature present (e.g. PLUMED funnel, `-multidir`)?
+2. Which engine, and on which machines (`machines.yaml` capabilities)? Is the needed module or feature present (e.g. PLUMED funnel, `-multidir`)?
 3. Starting structure: which earlier job/state, and what system (solution, membrane; ligand/substrate copies)?
 4. Collective variables, or a CV-free method? For each CV: atoms/residues, units, expected range.
 5. Bias or acceleration parameters (barrier, pace, sigma, boost sigma0, force constants, pulling speed, windows).
@@ -69,7 +69,7 @@ What can go wrong physically or numerically and how the runner detects it (e.g. 
 4. `templates/`: engine inputs in `@TOKEN@` format, with a header comment saying which method/version wrote them.
 5. `outputs()`: every restart and result pattern (this drives staging, resume and status).
 6. `identity()`, `progress()`, optional `cli()` for analysis.
-7. `examples/*.yaml`: one per variant, valid against a real-looking profile.
+7. `examples/*.yaml`: one per variant, valid against a real-looking `machines.yaml` entry.
 8. Tests in `tests/methods/<name>/`: scenarios (normal, resume after each stage, wall-time stop, failure detection),
    golden files for generated inputs. Extend the mock engine if the method uses new engine flags.
 9. Docs: `METHOD.md` complete; a `docs/DEVIATIONS.md` row if it replaces legacy behavior; `docs/yaml_reference.md` regenerated.
@@ -77,7 +77,7 @@ What can go wrong physically or numerically and how the runner detects it (e.g. 
 ## 4. Definition of done
 - `pytest -q` passes, including `tests/conformance` for the new method and all existing ones.
 - `mdjobs validate` and `mdjobs build` work on every example, with no engine call.
-- `mdjobs submit --print` shows a sensible sbatch for each cluster profile that has the capability, and is refused for the others.
+- `mdjobs submit --print` shows a sensible sbatch for each machine that has the capability, and is refused for the others.
 - The method card lists every default with its provenance. Unverified engine keywords are listed as such, together with
   the smoke run that will verify them.
 - Final report to the user: what was built, what is unverified, the exact smoke-run command to try first.
@@ -87,7 +87,7 @@ What can go wrong physically or numerically and how the runner detects it (e.g. 
 schema: 1
 name: acd_entry_funnel_rep1
 method: funnel_opes
-cluster: csuc
+machine: csuc
 replica: 1
 workdir: /home/uabqut17/md/alox5_membrane/entry/funnel/rep{replica}
 system: {top: ../gmx/alox5_mem.top, gro: ../gmx/alox5_mem.gro, ndx: ../gmx/alox5_mem.ndx}

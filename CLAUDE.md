@@ -56,11 +56,16 @@ and the core gets no special case for them.
 pyproject.toml                       # hatchling; console script `mdjobs = mdjobs.cli:app`
 src/mdjobs/
   cli.py                             # typer app; method-specific subcommands come from MethodPlugin.cli()
+  scaffold.py                        # `mdjobs dev new-method`: copies methods/_template, prunes it by --kind
   core/                              # knows NOTHING about specific methods
-    registry.py                      # method registry: name -> MethodPlugin; discovery of src/mdjobs/methods/*
-    plugin.py                        # MethodPlugin base class + Stage types (§3.2) + Progress/Identity types
+    registry.py                      # method registry: name -> MethodPlugin; discovery of src/mdjobs/methods/*; job models:
+                                     #   one per method, built on first use; job_adapter() = discriminated union on `method`
+    plugin.py                        # MethodPlugin base class + Issue/OutputSpec/Progress types; re-exports the stage types
+    stages.py                        # Stage types (§3.2), StageContext, StageResult, Marker, Decision, verdicts
+    jobdir.py                        # build, core validation, loading a built job directory
+    errors.py  log.py                # exit codes + exceptions; the legacy log tags
     config.py                        # JobBase (schema, name, method, machine, replica, workdir, slurm, staging); YAML load,
-                                     #   path resolution, discriminated union built from the registry at import time
+                                     #   path resolution
     machines.py                      # machines.yaml schema + detection (§5): engines/modules, paths, python env, staging
     runner.py                        # generic loop over stages: skip/resume, state.json, signals, wall-time budget, exit codes
     state.py                         # state.json (atomic write: tmp + os.replace)
@@ -68,21 +73,26 @@ src/mdjobs/
     slurm/                           # sbatch.py (Jinja2), submit.py (chains, arrays), queue.py (squeue/sacct), staging.py
     identity.py                      # identity.json + sha256 of inputs; refusal logic
   engines/                           # one adapter per MD engine (§3.3)
+    base.py  mock.py                 # EngineAdapter base class; the mock adapter (test machines only)
     amber.py  gromacs.py             # later: openmm.py
   blocks/                            # reusable, engine-aware building blocks; methods compose these
-    amber/      topology.py namelist.py render.py equilibration.py (01..07 chain) segments.py sanity.py gate.py boost.py (GaMD family)
+    tokens.py                        # @TOKEN@ rendering shared by every engine
+    amber/      config.py topology.py namelist.py render.py stage.py (one pmemd run) equilibration.py (01..07 chain)
+                segments.py sanity.py gate.py boost.py (GaMD family; 09/10 inputs are written at build)
+                templates/{solution,membrane}/ (the shared 01..07 inputs, byte-identical to legacy)
     gromacs/    topology.py mdp.py grompp.py equilibration.py (em1..equil chain) preflight.py site_report.py
     plumed/     cvs/ (alpharmsd, distance, gyration, rmsd, torsion, coordination, pathmsd, funnel, ...)
                 biases/ (opes_explore, opes_metad, metad, walls, restraint, moving_restraint, ...)
                 presets/ (helix_alpharmsd = legacy make_plumed.py output) writer.py variant_probe.py molinfo.py
     analysis/   reweight.py (GaMD cumulant/exp), opes_weights.py, blocks.py, frames.py, cpptraj.py
   methods/                           # ONE FOLDER PER METHOD; self-contained
-    _template/                       # copied by `mdjobs dev new-method`; a minimal working method (mock engine only)
+    _template/                       # copied by `mdjobs dev new-method`; toy method, one stage of each runnable type (mock engine)
     cmd/  gamd/  opes/               # the three ported protocols
-      __init__.py                    # `PLUGIN = <MethodPlugin subclass>`; nothing else
+      __init__.py                    # imports the plugin class and sets `PLUGIN = <MethodPlugin subclass>`; nothing else
+      plugin.py                      # the MethodPlugin subclass
       config.py                      # pydantic model for this method's YAML block(s)
       stages.py                      # stage list built from blocks (§3.2)
-      templates/                     # engine input templates owned by this method (@TOKEN@ format)
+      templates/                     # engine input templates owned by this method (@TOKEN@ format); shared ones live in blocks/
       analysis.py                    # optional: `mdjobs analyse <method> ...` subcommands
       METHOD.md                      # the method card (docs/ADDING_A_METHOD.md §1): science, defaults + provenance, validation
       examples/*.yaml                # at least one example per supported variant
@@ -102,12 +112,13 @@ machines.yaml (the user's, at the repo root; examples/machines.example.yaml for 
 class MethodPlugin:
     name: str                      # YAML `method:` value, e.g. "gamd", "funnel_opes"
     engines: set[str]              # engines it can run on, e.g. {"gromacs"}; checked against the machine's capabilities
-    config_model: type[BaseModel]  # pydantic model of the method block; joins the discriminated union on `method`
+    config_model: type[BaseModel]  # all top-level keys the method adds (system, md, gate, gamd, ...); composed with JobBase
+    config_key: str | None         # primary block key; default = name
     version: str                   # bump when outputs or defaults change; recorded in job.resolved.yaml
     def validate(self, job, machine) -> list[Issue]: ...         # no engine calls (rule 4)
     def build(self, job, workdir) -> None: ...                    # render inputs, copy start files
     def stages(self, job) -> list[Stage]: ...                     # declarative stage list (3.2)
-    def identity(self, job) -> dict: ...                          # fields whose change refuses a rerun
+    def identity(self, job) -> dict: ...                          # {"fields": ..., "files": [paths]}; a change refuses a rerun
     def outputs(self, job) -> OutputSpec: ...                     # result/restart patterns -> staging whitelist + status
     def progress(self, workdir) -> Progress: ...                  # for `status` (stage, ns done / total, verdicts)
     def cli(self) -> typer.Typer | None: ...                      # optional `mdjobs analyse <name> ...`
@@ -124,7 +135,7 @@ A method returns a list of stages. The runner handles skip/resume, logging, stat
 | `EngineStage` | one engine call with declared inputs, outputs and done-marker | 01_Min, em1, heat |
 | `SegmentedStage` | repeats an engine stage until a target length (ns), resumable per segment | 07_Prod_NNN, 10_GaMD_Prod_NNN, 08_Long |
 | `CheckpointedStage` | one long engine run continued from checkpoints with a `-maxh` budget; returns 4 when the budget runs out | OPES prod, unbiased |
-| `GenerateStage` | Python that writes inputs from earlier outputs | GaMD 09/10 inputs from 07 + NATOM, plumed.dat |
+| `GenerateStage` | Python that writes inputs from earlier outputs | plumed.dat |
 | `CheckStage` | Python verdict: pass, stop (exit 3) or extend a previous stage | stabilization gate, sanity windows |
 | `ProbeStage` | short engine test whose result is stored and reused | PLUMED Gly/CV variant probe |
 | `MultiWalkerStage` | N coupled walkers in ONE job (`gmx mdrun -multidir`, shared bias) | multiple-walker OPES/metaD, replica exchange, REST2 |
@@ -137,9 +148,10 @@ Shared preparation is a block, not copy-paste. `blocks/amber/equilibration.py` (
 of a finished job of any method, with no cross-job dependency. It generalizes OPES `from_state`.
 
 ### 3.3 Engine adapters (`engines/`)
-An adapter provides: preflight (inside the job only), the argv for one stage, the done test, checkpoint/continue flags,
-wall-time detection, energy-output parsing (for sanity and gate), its mock (`tests/mocks/`), and the capability name used
-in `machines.yaml` (`amber`, `gromacs_plumed`, …). A method never builds engine command lines by hand.
+An adapter provides: preflight (inside the job only), `call(op, params, ctx) -> EngineCall` (argv, cwd, env, log file, label;
+checkpoint/continue flags are params), wall-time detection, energy-output parsing (for sanity and gate), static
+availability checks, its mock (`tests/mocks/`), and the capability name used in `machines.yaml` (`amber`, `gromacs_plumed`, …).
+Done tests belong to the stages (`Marker`), not to the adapter. A method never builds engine command lines by hand.
 PLUMED belongs to the GROMACS adapter (and any future OpenMM adapter). pmemd/pmemd.cuda has no PLUMED interface, so
 `validate` refuses PLUMED blocks for Amber.
 
@@ -193,7 +205,9 @@ Dependency layering:
 mdjobs validate JOB.yaml [--machine NAME]         # schema + files + topology/range checks; prints residue names at range edges;
                                                 # refuses a method whose engine is not in the machine's capabilities, a
                                                 # results_to the machine cannot provide, and gate.window_ns > md.prod_ns + gate.extend_ns
-mdjobs build    JOB.yaml [--force]              # creates the job directory (§6); renders inputs; writes submit.sbatch
+mdjobs build    JOB.yaml [--force] [--clear-stale]  # creates the job directory (§6); renders inputs; writes submit.sbatch
+                                                # --force over another identity moves the old run to .replaced/run-N/;
+                                                # --clear-stale ignores a leftover queued/running record (check squeue first)
 mdjobs submit   JOB.yaml|DIR [--chain N] [--smoke] [--print]
                                                 # build if needed, then sbatch; --chain N = N jobs chained afterany;
                                                 # --smoke = legacy DRY_RUN (tiny version of every stage in DIR/dryrun);

@@ -2,9 +2,13 @@
 
 One section per milestone (CLAUDE.md §10). Stop for user review after each.
 
-## M0 — core, template method, conformance suite, golden capture (implemented, awaiting review)
+## M0 — core, template method, conformance suite, golden capture (implemented; interfaces approved)
 
-Plan approved by the user on 2026-11-30 (decisions 1–7 of the plan accepted as proposed). Nothing is committed.
+Plan approved by the user on 2026-11-30 (decisions 1–7 of the plan accepted as proposed). Committed as `491ef4f`.
+
+Review decisions by the user (2026-11-30): the interface differences marked **Δ** below are approved and CLAUDE.md §3 now
+describes them; DEVIATIONS rows 19–21 are decided; `--allow-config-change` keeps rewriting `identity.json`; a host that matches
+no detect rule stays an error. No independent code review has been run.
 
 ### What exists
 
@@ -53,17 +57,121 @@ A bug found by the SIGTERM tests and fixed: a blocking `waitpid` in the main thr
 
 - `.venv/` is gitignored. Python's own networking hangs on this machine while curl works, so the wheels were fetched with curl and installed with `pip --no-index`.
 - On this machine the editable-install `.pth` file gets the macOS `hidden` flag and Python then skips it. `pytest` therefore uses `pythonpath = ["src"]`; when running `python -m mdjobs` by hand use `PYTHONPATH=src`. A normal `pip install -e .` elsewhere is not affected.
-- The golden numbers of `gamd_reweight` come from numpy 2.5.5 (recorded in `MANIFEST.json`); a different numpy/BLAS could differ in the last printed digit.
+- The golden numbers of `gamd_reweight` come from numpy 2.5.5 (recorded in `MANIFEST.json`); so the golden check lets its decimal numbers differ by one unit in the last printed digit (user decision); every other tool is byte-exact.
 
 ### Not in M0 (by design)
 
 `submit`, `status`, `clone`, `convert`, `analyse` subcommands; `core/slurm/*` and `submit.sbatch`; Jinja2; real engine adapters;
 `.claude/skills/new-method`; `docs/yaml_reference.md`; the `gate.window_ns > md.prod_ns + gate.extend_ns` check (it belongs to the Amber methods, M2).
 
-### DEVIATIONS rows added (all *proposed*)
+### DEVIATIONS rows added (all *decided*)
 
 19 signals (SIGTERM → exit 4 for checkpointed stages, else 1), 20 `build` on an existing directory (hand edits kept, `--force` backs them up), 21 cached gate verdicts keyed by fingerprint.
 
 ### Open questions for the user
 
-See the final report of this session; they are repeated in the M0 summary message.
+None. Decided on 2026-11-30: `gamd_reweight` goldens tolerate the last digit; the old `cluster`/`profile` wording now says `machine`; the
+`gate.window_ns` check goes into the Amber methods (M2); the M0 commit gets an independent review before M1 is planned.
+
+## M0 review (2026-11-30)
+
+An independent read-only review of `491ef4f` returned "changes required". The reviewer ran nothing; the "reproduced" column is
+a later check in temporary directories. Not covered by the review: `tests/core/`, the template scenario tests and most of the golden capture.
+
+| # | where | problem | reproduced |
+|---|---|---|---|
+| 1 | `core/stages.py` SegmentedStage, `methods/_template` | a short last segment counts as full once done: 2+2+1 raised to 6 runs nothing, progress says 6/6 (legacy `run_prod` skips by `.done` too) | yes — **ask the user** |
+| 2 | `core/stages.py` GenerateStage | `always_run=True` is never "done": progress never finishes | yes |
+| 3 | `core/stages.py` StageContext.run | `EngineAdapter.env()` is never applied to the child | yes |
+| 4 | `core/jobdir.py` build | `--force` with a new identity keeps old done markers/results, which are then reported as the new job's; hand-edited `job.yaml` is overwritten without backup | yes — **ask the user** (old results); backup is a plain fix |
+| 5 | `core/state.py` is_job_active | a `running` record from another host blocks `build` forever, even with `--force` | by reading — **ask the user** (override) |
+| 6 | `core/runner.py` | a second `run` on an active directory starts anyway; running is marked only after preflight | yes (suggested: an flock held by the runner) |
+| 7 | `core/runner.py` smoke | `dryrun/inputs` is stale on a second smoke; `--smoke --allow-config-change` rewrites the real `identity.json` | yes, both |
+| 8 | `core/machines.py` placeholders | an unset `$DATA` builds a literal `$DATA` folder under the YAML directory | yes |
+| 9 | `tests/helpers.py` snapshot | drops every `*.log` and dot-file, so conformance 4/6 miss e.g. `*.gamd.log`, `.prod_done` | by reading |
+| 10 | `tests/conformance/checks.py` | defaults inside `Optional[Model]`/`list[Model]` are not checked; missing hints are skipped silently | yes (defaults) |
+| 11 | `core/proc.py`, `core/stages.py` watch | an exception in the watchdog callback silently ends the watcher; the callback gets no `ctx` | yes — callback signature change: **ask the user** |
+| 12 | `core/stages.py`, `core/proc.py` | a stop request does not prevent the next segment launch; the signal handler can deadlock on a non-reentrant lock | by reading (lock type confirmed) |
+| 13 | `core/jobdir.py` | non-atomic input install; manifest written only at the end | by reading |
+| 14 | `scaffold.py` | overwrites an existing `tests/methods/<name>/test_<name>_scenarios.py` | yes |
+
+### Fixed (no shared signature changed; regression tests in `tests/core/test_review_fixes.py`)
+
+2, 3, 4 (backup part), 6, 7, 8, 9, 10, 11 (exception part), 12, 13, 14. After the decisions below: `pytest -q` 184 passed;
+`ruff check src tests` clean; legacy folders unchanged.
+
+Behaviour that is new with these fixes:
+- A lock file `.mdjobs.lock` (smoke: `.mdjobs.smoke.lock`) appears in the job directory (DEVIATIONS 23, proposed).
+- Each smoke run starts fresh; the previous `dryrun/` moves to `.replaced/dryrun-N` (DEVIATIONS 22, proposed).
+- `inputs/MANIFEST.sha256` now also records `job.yaml` and `job.resolved.yaml`, so edits to them are warned about and backed up.
+- A `{home}`/`{data}`/`{scratch}` placeholder whose `$VAR` is unset on the build host is now an error.
+- A watched engine whose watchdog check raises keeps being watched; the error is logged once.
+- A stage signalled while its engine runs is still discarded and re-run (an engine may exit 0 on SIGTERM with partial output).
+- Several engines in one method: their `env()` dictionaries are merged in name order.
+
+Known limitation: `build` checks the lock but does not hold it, so a run started during the build is not stopped.
+
+### Decided by the user (2026-11-30) and implemented
+
+- 1: keep the legacy segments; record each segment's length in `state.json`, warn, report the length actually simulated
+  (`SegmentedStage.simulated()` / `shortfall()`; M2 plugins should use `simulated()` in `progress()`). Without `state.json` the
+  planned length is assumed. DEVIATIONS 24.
+- 4: `build --force` over another identity moves the old run to `.replaced/run-N/`. DEVIATIONS 25.
+- 5: `build --clear-stale`. A lock held on another node is only seen if the filesystem shares flocks, so the `squeue` check is
+  the user's responsibility. DEVIATIONS 26.
+- 11: `EngineStage.watch` is now `(interval_s, fn(ctx, proc) -> bool)`. This is a stage-interface change: rule 7 asks for it
+  in its own commit.
+
+### Noticed, not changed
+
+- The repository sits in iCloud-synced `Documents`, and macOS had evicted many files (`ls -lO` shows `dataless`): 274 of 448 files
+  in `.git`, most of `.venv`, `docs/ADDING_A_METHOD.md`. Commands that read them stall for minutes and look hung.
+
+- `core/state.atomic_write_text` creates files with mode 0600 (from `mkstemp`): `job.yaml`, `state.json`, done markers and others are
+  not group-readable on a shared cluster.
+- A literal `$VAR` written directly in a job YAML path (not through a placeholder) is not expanded and creates a folder with that name.
+
+## M1 — Amber blocks (implemented, awaiting review)
+
+Plan approved by the user on 2026-11-30, with: GaMD 09/10 inputs written at build; shared 01–07 templates in
+`blocks/amber/templates/`; `prod_ns` and `seg_ns` whole numbers. DEVIATIONS 22 and 23 accepted. Nothing is committed.
+
+### What exists
+
+| area | files |
+|---|---|
+| adapter | `engines/amber.py` (pmemd/pmemd.cuda argument order of the legacy driver, cpptraj, energy parser, preflight) |
+| blocks | `blocks/amber/{config,topology,namelist,render,gate,sanity,stage,equilibration,segments,boost}.py`, `templates/{solution,membrane}/` |
+| mocks | `tests/mocks/mock_pmemd.py` (deterministic port of the legacy mock + box/NaN/density knobs), `mock_cpptraj.py` |
+| tests | `tests/blocks/amber/test_{parity,chain,units}.py`; `methods/ambertest/` is a test-only plugin composing the blocks |
+
+No file in `core/` and no `MethodPlugin`/`Stage` signature changed. `boost.GamdSegments` subclasses `SegmentedStage` and overrides
+`plan()`, because GaMD segment lengths (MD steps) are only known from the rendered inputs.
+
+### For M2 (how the methods use the blocks)
+
+`equilibration.equilibration_chain(AmberChain)` = 01–06, 07, gate; `boost.gamd_stages(chain)`; at build `render.render_inputs` and
+`boost.write_gamd_inputs`. M2 still has to add: `validate` (ranges, `mc` refused with GaMD, dt, `gate.window_ns > md.prod_ns +
+gate.extend_ns`), the Amber identity fields, outputs/staging patterns, `progress()` (07 in ns via `simulated()`; GaMD segments are in steps).
+
+### Verification
+
+- Parity with golden: rendering, GaMD inputs, topology report and gate table are byte-identical.
+- Ad-hoc comparison of legacy `run_MD.sh` against the blocks on the same mock engine (not a repository test; the real driver-parity
+  test is M2): all `*.mdin`, the GaMD inputs and the engine argument sequence identical in 9 cases (solution, membrane, replica 3
+  with `mc`, uneven segments with NPT GaMD, gate failure, gate extension, box restart, both smoke runs). On macOS the box-restart case
+  needs the mock restart to be written a second after the mdin, because bash 3.2 `-nt` compares whole seconds; the port compares
+  nanoseconds.
+- **Not verified:** nothing has run on a real pmemd, pmemd.cuda or cpptraj (including `cpptraj -i`).
+
+### DEVIATIONS rows added
+
+27 (decided), 28–31 (**proposed**: no `rendered.env`; GaMD seeds/start after an extension and resubmission; GaMD equilibration without
+`gamd-restart.dat` is repeated; cpptraj script file).
+
+Final run for M1: `pytest -q` 274 passed; `ruff check` and `ruff format --check` clean; legacy folders unchanged.
+
+### Decided by the user after M1
+
+DEVIATIONS 28–31 accepted. The gate now reads finished `07_Prod` segments only (row 32): in `run_MD.sh`, a job killed during a
+gate-extension segment could be resubmitted, gate on the partial segment and pass. Commit in parts; independent review of M1.

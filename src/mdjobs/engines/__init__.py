@@ -7,7 +7,10 @@ from typing import Any
 from ..core.errors import ConfigError
 from .base import EngineAdapter
 
-_ADAPTERS: dict[str, str] = {"mock": "mdjobs.engines.mock:MockAdapter"}  # amber, gromacs are added in M1/M3
+_ADAPTERS: dict[str, str] = {
+    "amber": "mdjobs.engines.amber:AmberAdapter",
+    "mock": "mdjobs.engines.mock:MockAdapter",
+}  # gromacs is added in M3
 
 
 def adapter_names() -> list[str]:

@@ -1,0 +1,9 @@
+minimize 2: GPU pmemd.cuda, no restraints
+ &cntrl
+  imin=1,maxcyc=10000,ncyc=5000,
+  ntb=1,ntp=0,
+  ntf=1,ntc=1,
+  ntpr=50,
+  ntwr=2000,
+  cut=@CUT@,
+ /

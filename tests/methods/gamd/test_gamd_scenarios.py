@@ -187,3 +187,24 @@ def test_progress_counts_simulated_nanoseconds(h):
         h.run(wd, hooks=Hooks(after_stage=stop))
     progress = registry.get("gamd").progress(wd)
     assert (progress.stage, progress.done, progress.total) == ("07_gate", 4, 8)
+
+
+def test_gate_window_longer_than_the_production_is_warned_about(h):
+    codes = [i.code for i in jobdir.core_issues(h.load(h.write_job({"gate.window_ns": 6, "gate.extend_ns": 4})))]
+    assert "gate-window-extension" in codes and "gate-window" not in codes
+
+
+def test_gamd_stage_names_are_known_to_cpu_stages(h):
+    codes = [i.code for i in jobdir.core_issues(h.load(h.write_job({"md.cpu_stages": ["09_GaMD_Equil"]})))]
+    assert "cpu-stages-unused" not in codes
+    codes = [i.code for i in jobdir.core_issues(h.load(h.write_job({"md.cpu_stages": ["11_Nothing"]})))]
+    assert "cpu-stages-unused" in codes
+
+
+def test_force_over_another_identity_ignores_the_old_boost_settings(h):
+    """The old run is moved aside by --force, so its frozen boost settings must not block the build."""
+    wd = h.build(h.write_job(tag="fm"))
+    assert h.run(wd) == 0
+    q = h.write_job({"gamd.sigma0p": 4.0, "md.temp_k": 300.0}, tag="fm")
+    h.build(q, force=True)  # asserts that validate reports no error
+    assert (wd / ".replaced" / "run-1" / "09_GaMD_Equil.done").is_file() and not (wd / "09_GaMD_Equil.done").exists()

@@ -35,6 +35,25 @@ def test_engine_commands_come_from_amber_home_never_pmemd_mpi():
     assert a.env() == {"AMBERHOME": "/opt/amber"}
 
 
+def test_cpptraj_is_found_like_the_legacy_driver(tmp_path, monkeypatch):
+    """machines.yaml, else PATH, else $AMBERHOME/bin (run_MD.sh: `command -v cpptraj || echo $AMBERHOME/bin/cpptraj`)."""
+
+    def executable(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("#!/bin/sh\n")
+        path.chmod(0o755)
+        return str(path)
+
+    in_home = executable(tmp_path / "amber" / "bin" / "cpptraj")
+    on_path = executable(tmp_path / "path" / "cpptraj")
+    a = adapter(amber_home=str(tmp_path / "amber"))
+    monkeypatch.setenv("PATH", str(tmp_path / "path"))
+    assert a.cpptraj_command() == [on_path]
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert a.cpptraj_command() == [in_home]
+    assert adapter(amber_home=str(tmp_path / "none")).cpptraj_command() is None
+
+
 def test_engine_commands_from_amberhome_set_by_a_module(monkeypatch):
     a = adapter(modules=["amber/24"])
     monkeypatch.setenv("AMBERHOME", "/mod/amber")

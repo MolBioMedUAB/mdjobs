@@ -96,13 +96,15 @@ class AmberAdapter(EngineAdapter):
         return [os.path.join(home, "bin", binary)] if home else [binary]
 
     def cpptraj_command(self) -> list[str] | None:
-        """None when cpptraj cannot be found: saved coordinates are then written without a pdb (legacy behaviour)."""
+        """machines.yaml, else cpptraj on PATH, else $AMBERHOME/bin/cpptraj (the legacy order). None when it cannot be
+        found: saved coordinates are then written without a pdb (legacy behaviour)."""
         configured = self.machine.engines.cpptraj
         if configured:
             argv = [configured.path] if Path(configured.path).is_file() else _split(configured.path)
         else:
             home = self._home()
-            argv = [os.path.join(home, "bin", "cpptraj")] if home else ["cpptraj"]
+            found = shutil.which("cpptraj")
+            argv = [found] if found else [os.path.join(home, "bin", "cpptraj")] if home else []
         return argv if argv and shutil.which(argv[0]) else None
 
     def preflight(self, ctx) -> None:

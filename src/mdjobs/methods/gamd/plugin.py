@@ -18,7 +18,7 @@ class GamdPlugin(MethodPlugin):
     version = "1.0"
 
     def validate(self, job, machine) -> list[Issue]:
-        return amber.validate(job) + amber.validate_gamd(job)
+        return amber.validate(job) + amber.validate_gamd(self, job)
 
     def build(self, job, workdir: Path) -> None:
         amber.build_inputs(job, workdir)

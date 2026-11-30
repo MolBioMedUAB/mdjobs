@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from ...core import identity as ident
 from ...core import log
 from ...core.config import JobModel
 from ...core.errors import ConfigError
@@ -109,9 +110,21 @@ def validate(job) -> list[Issue]:
                 "the gate could never be evaluated: shorten the window, run longer, or set gate.enabled: false",
             )
         )
+    elif gate.enabled and gate.window_ns > md.prod_ns:
+        issues.append(
+            warn(
+                "gate-window-extension",
+                f"gate.window_ns ({gate.window_ns:g}) is longer than md.prod_ns ({md.prod_ns}): the first gate check cannot be "
+                "evaluated and stops the job (exit 3); gate.extend_ns is only used after an evaluated FAIL",
+                "gate.window_ns",
+                "make md.prod_ns at least as long as the window",
+            )
+        )
     if sanity.density_min >= sanity.density_max:
         issues.append(error("density-window", "sanity.density_min must be below sanity.density_max", "sanity"))
-    stages = render.template_names(job.system.type)
+    stages = list(render.template_names(job.system.type))
+    if getattr(job, "gamd", None) is not None:
+        stages += [boost.EQUIL, boost.PROD]
     for suffix in md.chunked_stages:
         if not any(name.endswith(f"_{suffix}") for name in stages):
             if md.chunked_stages != ["Density"]:  # the default simply does not apply to membrane stages
@@ -124,7 +137,7 @@ def validate(job) -> list[Issue]:
     return issues
 
 
-def validate_gamd(job) -> list[Issue]:
+def validate_gamd(plugin, job) -> list[Issue]:
     """GaMD-specific checks, by deriving the 09/10 inputs in memory from the 07 template."""
     issues: list[Issue] = []
     if job.md.barostat == "mc":
@@ -146,7 +159,7 @@ def validate_gamd(job) -> list[Issue]:
         _derive(job, like, natom)
     except ConfigError as e:
         issues.append(error("gamd-settings", str(e), "gamd"))
-    issues += _gamd_settings_unchanged(job)
+    issues += _gamd_settings_unchanged(plugin, job)
     return issues
 
 
@@ -167,7 +180,18 @@ def _derive(job, like: str, natom: int) -> boost.GamdInputs:
     )
 
 
-def _gamd_settings_unchanged(job) -> list[Issue]:
+def _other_identity(plugin, workdir: Path, job) -> bool:
+    """The directory holds a run of another identity: build refuses it, or (--force) moves it aside, so its state is moot."""
+    old = ident.read_identity(workdir)
+    if old is None:
+        return False
+    try:
+        return bool(ident.diff_identity(old, ident.compute_identity(plugin, job)))
+    except ConfigError:
+        return False  # missing input files are reported by validate()
+
+
+def _gamd_settings_unchanged(plugin, job) -> list[Issue]:
     """After the GaMD equilibration the boost settings are frozen: production restores its parameters."""
     workdir = job.workdir
     resolved = workdir / RESOLVED_FILE
@@ -179,7 +203,7 @@ def _gamd_settings_unchanged(job) -> list[Issue]:
         return []
     new = job.gamd.model_dump(mode="json")
     changed = [k for k in GAMD_FIXED_KEYS if k in old and old[k] != new[k]]
-    if not changed:
+    if not changed or _other_identity(plugin, workdir, job):
         return []
     return [
         error(

@@ -198,3 +198,14 @@ Also: golden `stderr` made independent of the checkout location (the golden test
 - Driver parity: `*.mdin`, GaMD inputs and engine calls identical to `run_MD.sh` (solution, membrane, `cmd` with replica 3 and mc, uneven
   segments with NPT, gate failure, gate extension, box restart, both smoke runs).
 - `cmd` has no `long:` block yet (M7). DEVIATIONS 34-36. Nothing run on a real engine.
+
+### M2 review (read-only, partial coverage: no tests run by the reviewer) — "approve with notes"
+
+Fixed, each checked first, with a regression test:
+- `gate.window_ns` longer than `md.prod_ns` (but within `prod_ns + extend_ns`) passed `validate` although the first gate check then
+  stops with exit 3 (legacy arithmetic, kept). `validate` now warns. **Open question:** should it refuse? (CLAUDE.md §4 words the
+  refusal as `window_ns > prod_ns + extend_ns`.)
+- `md.cpu_stages` naming a GaMD stage gave a false "no stage starts with" warning.
+- `build --force` over another identity was refused when the old run had other GaMD boost settings, although `--force` moves that
+  run aside.
+- cpptraj lookup was not the legacy order (PATH before `$AMBERHOME/bin`).

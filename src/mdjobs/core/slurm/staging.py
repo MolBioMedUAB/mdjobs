@@ -143,11 +143,13 @@ class Staging:
             data = expand(self.rj.machine.paths.data or "")
             if not data or "$" in data:
                 raise ConfigError(f"staging.{key}: data, but paths.data of this machine is not set in the job")
+            if self.workdir.is_relative_to(Path(data).resolve()):
+                return self.workdir  # the job directory is already in the data area
             home = Path(expand(self.rj.machine.paths.home))
             try:
                 relative = self.workdir.relative_to(home.resolve())
             except ValueError:
-                relative = Path(self.workdir.name)
+                relative = Path(*self.workdir.parts[1:])  # the whole path: replicas are often all called rep1
             return Path(data) / relative
         path = Path(expand(choice))
         if not path.is_absolute():
@@ -217,6 +219,20 @@ class Staging:
             log.warn(f"continuing from {self.results} although: " + "; ".join(problems))
         atomic_write_text(record, json.dumps(mine, indent=2, sort_keys=True) + "\n")
 
+    def same_results_folder(self, allow_config_change: bool) -> None:
+        """An earlier job of this directory copied its results somewhere: continuing elsewhere would start over."""
+        previous = StateHandle(self.workdir / STATE_FILE).data.get("results_dir")
+        if not previous or Path(previous) == self.results:
+            return
+        setting = "home" if Path(previous) == self.workdir else previous
+        message = f"the earlier results of this job are in {previous}, but this job would use {self.results}"
+        if not allow_config_change:
+            raise ConfigError(
+                f"{message} and start from the beginning. Set `staging.results_to: {setting}` and build again, or run "
+                "with --allow-config-change if you mean to use the new folder."
+            )
+        log.warn(message)
+
     def prepare(self, allow_config_change: bool = False) -> None:
         marker = self.workdir / COPY_FAILED
         if marker.is_file():
@@ -225,6 +241,7 @@ class Staging:
                 f"scratch folder to the results folder, then delete {marker}."
             )
         log.info(f"staging: run in {self.run_dir}, results in {self.results}, full copy in {self.archive or 'none'}")
+        self.same_results_folder(allow_config_change)
         self.space_test()
         self.claim_results(allow_config_change)
         self.run_dir.mkdir(parents=True, exist_ok=True)

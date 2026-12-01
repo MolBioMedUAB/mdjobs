@@ -72,7 +72,13 @@ _SAFE_PATH = re.compile(r"[A-Za-z0-9_./+@:,=~-]+")
 
 def _template() -> Any:
     """Jinja2 is imported here only: `build` renders scripts; `run`, on the compute node, never does."""
-    import jinja2
+    try:
+        import jinja2
+    except ImportError as e:
+        raise ConfigError(
+            "jinja2 is not installed in the Python environment of mdjobs: `pip install jinja2` there, or reinstall mdjobs "
+            "(`pip install -e <repo>`)"
+        ) from e
 
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(Path(__file__).parent),

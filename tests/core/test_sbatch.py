@@ -1,11 +1,13 @@
 """The whole of submit.sbatch for machines that use every part of it. The reference files were written by the earlier plain
 Python builder, so they also show that the Jinja2 template changed nothing."""
 
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from mdjobs.core.errors import ConfigError
 from mdjobs.core.machines import parse_machine
 from mdjobs.core.slurm import sbatch
 
@@ -54,3 +56,9 @@ def test_script_is_unchanged(name):
     plugin = SimpleNamespace(name="some_method", engines=engines)
     text = sbatch.render(job, plugin, parse_machine("box", BASE | entry), "box", Path("/h/md/alox5/rep1"))
     assert text == (DATA / f"{name}.sbatch").read_text()
+
+
+def test_a_missing_jinja2_is_explained(monkeypatch):
+    monkeypatch.setitem(sys.modules, "jinja2", None)
+    with pytest.raises(ConfigError, match="pip install jinja2"):
+        sbatch._template()

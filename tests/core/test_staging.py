@@ -270,3 +270,34 @@ def test_a_retired_file_never_overwrites_an_earlier_one(tmp_path, monkeypatch):
         s._retire("x.out")
     kept = wd / ".replaced" / "staging-95"
     assert (kept / "x.out").read_text() == "one" and (kept / "x.out.1").read_text() == "two"
+
+
+def test_a_directory_whose_results_are_elsewhere_is_not_started_again(tmp_path, monkeypatch, slurm):
+    h = staged_harness(tmp_path, monkeypatch)
+    wd = h.build(h.write_job({"staging.need_mb": 1, "staging.archive_to": "none"}))
+    in_job(monkeypatch, tmp_path, 8)
+    assert run(wd) == 0  # results stay in the job directory
+    path = tmp_path / "machines.yaml"
+    d = yaml.safe_load(path.read_text())
+    del d["testbox"]["staging"]  # the default is now the data area
+    path.write_text(yaml.safe_dump(d))
+    h.build(h.tmp / "j1" / h.example)
+    h.clear_mock_log()
+    in_job(monkeypatch, tmp_path, 9)
+    with pytest.raises(ConfigError, match="results_to: home"):
+        run(wd)
+    assert h.mock_calls() == []
+
+
+def test_data_folders_of_jobs_outside_home_do_not_collide(tmp_path, monkeypatch):
+    h = staged_harness(tmp_path, monkeypatch)
+    wd = h.build(h.write_job({"staging.need_mb": 1}))
+    in_job(monkeypatch, tmp_path, 8)
+    rj = jobdir.load_resolved(wd)
+    job = staging.Staging(rj)
+    data = tmp_path / "data"
+    outside = (tmp_path / "elsewhere" / "md" / "rep1").resolve()
+    job.workdir = outside
+    assert job._folder("data", "results_to") == data / Path(*outside.parts[1:])
+    job.workdir = (data / "md" / "rep1").resolve()
+    assert job._folder("data", "results_to") == job.workdir  # already in the data area

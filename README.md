@@ -5,7 +5,7 @@ it to SLURM, runs it on the compute node, reports its status and analyses the re
 `opes` (GROMACS + PLUMED). They replace the scripts in `gamd_pipeline/`, `md_pipeline/` and `opes_pipeline/`.
 
 **Status:** ported and tested against mock engines only. Nothing has run on a real MD engine yet: start with
-`mdjobs submit JOB.yaml --smoke` on each machine, and read `docs/DEVIATIONS.md` (several entries are still *proposed*).
+`mdjobs submit JOB.yaml --smoke` on each machine, and read `docs/DEVIATIONS.md` (every change from the legacy scripts).
 
 ## Install (once per machine)
 

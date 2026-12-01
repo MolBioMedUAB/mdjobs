@@ -311,3 +311,4 @@ look repartitioned and for a conversion with no metal residue found. Not reviewe
   restraints). Mock engine only. Part 2 (well-tempered
   metadynamics, moving restraints) added the same day. Still to do: path CVs and funnel.
 - 2026-12-01: the user approved the `core/` changes of M4, M5 and this day (CLAUDE.md rule 7).
+- 2026-12-01: the user accepted DEVIATIONS rows 64-67 as decided.

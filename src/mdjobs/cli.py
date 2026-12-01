@@ -27,6 +27,8 @@ dev_app = typer.Typer(no_args_is_help=True, help="Developer commands.")
 analyse_app = typer.Typer(no_args_is_help=True, help="Analysis subcommands provided by the methods.")
 app.add_typer(dev_app, name="dev")
 app.add_typer(analyse_app, name="analyse")
+convert_app = typer.Typer(no_args_is_help=True, help="Convert Amber systems to GROMACS (needs the convert extra: parmed, numpy, scipy).")
+app.add_typer(convert_app, name="convert")
 
 MachineOpt = typer.Option(
     None, "--machine", help="Machine name (default: $MDJOBS_MACHINE, else detected from machines.yaml)."
@@ -268,21 +270,6 @@ def new_method(
     )
 
 
-def _mount_analysis() -> None:
-    try:
-        for p in registry.all_plugins(include_private=False):
-            sub = p.cli()
-            if sub is not None:
-                analyse_app.add_typer(sub, name=p.name)
-    except MdjobsError:
-        pass
-    if analyse_app.registered_groups:
-        app.add_typer(analyse_app, name="analyse")
-
-
-_mount_analysis()
-
-
 @analyse_app.command(
     "cpptraj", context_settings={"allow_extra_args": True, "ignore_unknown_options": True}, add_help_option=False
 )
@@ -294,6 +281,25 @@ def analyse_cpptraj(ctx: typer.Context) -> None:
     args = runtime.prepare(list(ctx.args), ctx.command_path.split()[1:])
     if args is not None:
         jobs.cpptraj_main(args)
+
+
+_PASS_THROUGH = {"allow_extra_args": True, "ignore_unknown_options": True}
+
+
+@convert_app.command("amber2gmx", context_settings=_PASS_THROUGH, add_help_option=False)
+def convert_amber2gmx(ctx: typer.Context) -> None:
+    """Amber prmtop + rst7 -> GROMACS top, gro, ndx (--prmtop --rst7 --prefix)."""
+    from .convert import amber2gmx
+
+    amber2gmx.main(list(ctx.args), prog="mdjobs convert amber2gmx")
+
+
+@convert_app.command("check-topology", context_settings=_PASS_THROUGH, add_help_option=False)
+def convert_check_topology(ctx: typer.Context) -> None:
+    """Compare a converted topology with sander energies (TOP GRO SANDER_TERMS.json [RST7])."""
+    from .convert import check_topology
+
+    check_topology.main(list(ctx.args), prog="mdjobs convert check-topology")
 
 
 def _add_method_analyses() -> None:

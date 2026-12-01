@@ -35,3 +35,5 @@ ignore = ["E731", "UP007", "UP006", "UP035", "UP037", "UP045", "B904", "B008", "
 
 [tool.ruff.lint.per-file-ignores]
 "src/mdjobs/blocks/analysis/reweight.py" = ["E741", "B905"]  # ported verbatim from the legacy script
+"src/mdjobs/convert/amber2gmx.py" = ["E741", "F841", "B023", "B905"]  # ported verbatim
+"src/mdjobs/convert/check_topology.py" = ["E741", "B905", "B023", "UP031"]  # ported verbatim

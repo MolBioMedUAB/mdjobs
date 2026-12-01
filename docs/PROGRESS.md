@@ -282,3 +282,15 @@ chain could be lost.
 - Done before M6 (`convert`): `parmed` and `scipy` are not installed here, so M6 could not be tested.
 - Membrane `08_Long.in` is unvalidated (CLAUDE.md §12): `validate` warns. Smoke-run both on a real engine.
 - `long.enabled` is true by default (CLAUDE.md §5): a `cmd` job without `long.prmtop_hmr` now fails `validate`.
+
+## M6 — convert (implemented overnight, 2026-12-01)
+
+| area | files |
+|---|---|
+| ports | `convert/amber2gmx.py`, `convert/check_topology.py` (legacy code, residue names as options) |
+| CLI | `mdjobs convert amber2gmx|check-topology` |
+| tests | outputs identical to the legacy scripts, using stand-ins for `parmed` and `scipy.interpolate` |
+
+- **Not verified:** ParmEd and scipy are not installed on this machine. Run one real conversion (AmberTools environment) and
+  `check-topology` on it before relying on it; compare with a topology made by the legacy script.
+- `analysis.py` duplicate registration in `cli.py` (added in M5 next to the M0 one) removed here.

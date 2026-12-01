@@ -53,9 +53,17 @@ def test_runner_path_imports_only_stdlib_pydantic_yaml():
         if "analysis" in rel or rel.endswith("analysis.py"):
             continue
         bad = imports(p) - ALLOWED_RUNNER
+        if rel == "core/slurm/sbatch.py":
+            bad -= {"jinja2"}  # batch scripts only (§3.6), imported inside the function that renders them
         assert not bad, (
             f"{rel} imports {sorted(bad)}; the runner path allows stdlib + pydantic + PyYAML only (typer lives in cli.py)"
         )
+
+
+def test_jinja2_is_not_loaded_with_the_runner_path():
+    tree = ast.parse((SRC / "core" / "slurm" / "sbatch.py").read_text())
+    top = [a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names]
+    assert "jinja2" not in top
 
 
 def test_typer_is_confined_to_cli_and_plugin_type_hints():

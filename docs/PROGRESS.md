@@ -245,7 +245,7 @@ output with the legacy driver.
 | tests | `tests/core/test_slurm.py` (fake sbatch/squeue/sacct), `tests/core/test_staging.py`, conformance 10 (staged, killed, resumed) for every method |
 
 - Not done: SLURM arrays (`ArrayStage` is still an interface; no method uses one).
-- `submit.sbatch` is built in plain Python (Jinja2 not installed): DEVIATIONS 48.
+- `submit.sbatch` was first built in plain Python; moved to Jinja2 on 2026-12-01 (same output): DEVIATIONS 48.
 - Nothing submitted to a real SLURM. First checks on a cluster: `mdjobs submit --print`, read `submit.sbatch`, then a
   `--smoke` submission; on csuc, a staged job with `results_to` data and a short `--time` to see USR1 copy the results.
 

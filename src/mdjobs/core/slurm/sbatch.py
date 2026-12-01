@@ -1,6 +1,6 @@
 """submit.sbatch: plain, commented bash built from the machine entry and the job (CLAUDE.md §5, §7).
 
-Plain Python instead of Jinja2 (not installed; DEVIATIONS). The script is written by `build` like any rendered input: a hand
+The layout is submit.sbatch.j2 (Jinja2); the values are collected here. The script is written by `build` like any rendered input: a hand
 edit is kept by later builds. Order: SBATCH header, submission record, modules (python, then the engines), library folders,
 engine environment, the Python environment, `exec mdjobs run` (so that signals reach the runner)."""
 
@@ -16,6 +16,7 @@ from ..errors import ConfigError
 from ..machines import Machine
 
 SCRIPT_NAME = "submit.sbatch"
+TEMPLATE_NAME = "submit.sbatch.j2"
 LOG_DIR = "logs"
 USR1_BEFORE_END = "--signal=B:USR1@900"  # legacy run_opes_gmx.slurm: copy the results before the allocation ends
 
@@ -69,61 +70,56 @@ def header(job: Any, machine: Machine, workdir: Path) -> list[str]:
 _SAFE_PATH = re.compile(r"[A-Za-z0-9_./+@:,=~-]+")
 
 
+def _template() -> Any:
+    """Jinja2 is imported here only: `build` renders scripts; `run`, on the compute node, never does."""
+    import jinja2
+
+    env = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(Path(__file__).parent),
+        undefined=jinja2.StrictUndefined,
+        trim_blocks=True,
+        lstrip_blocks=True,
+        keep_trailing_newline=True,
+        autoescape=False,  # a shell script: values are quoted by the filters below
+    )
+    env.filters |= {"sh": lambda value: shlex.quote(str(value)), "dq": _dq}
+    return env.get_template(TEMPLATE_NAME)
+
+
 def render(job: Any, plugin: Any, machine: Machine, machine_name: str, workdir: Path) -> str:
     if not _SAFE_PATH.fullmatch(str(workdir)):  # #SBATCH lines cannot be quoted reliably
         raise ConfigError(f"workdir '{workdir}' has spaces or shell characters, which a batch script cannot take")
     engines = [(name, getattr(machine.engines, name, None)) for name in _base_engines(plugin.engines)]
-    out = ["#!/bin/bash -l"]
-    out += header(job, machine, workdir)
-    out += [
-        "",
-        f"# Job {job.name} (method {plugin.name}, machine {machine_name}). Written by `mdjobs build`; a hand edit is kept.",
-        f"# Submit with `mdjobs submit {shlex.quote(str(workdir))}` (or `sbatch {SCRIPT_NAME}` from the job directory).",
-        "set -o pipefail",
-        "",
-        'echo "================ submission record ================"',
-        "echo \"date: $(date '+%F %T')   host: $(hostname)   job: ${SLURM_JOB_ID:-none}\"",
-        f'echo "command: mdjobs run "{shlex.quote(str(workdir))} "$*"',
-        'echo "===================================================="',
-    ]
     modules = list(machine.python.modules)
-    for _, entry in engines:
+    library_folders: list[list[str]] = []
+    env: list[tuple[str, str]] = []  # (name, value as it stands in the script)
+    for name, entry in engines:
         modules += list(getattr(entry, "modules", []) or [])
-    if modules:
-        out += ["", "# modules: python first, then the engine"]
-        out += ["if type module >/dev/null 2>&1; then"]
-        out += [f"  module load {shlex.quote(m)}" for m in modules]
-        out += ["  module list 2>&1", "fi"]
-    for _, entry in engines:
         folders = list(getattr(entry, "ld_library_path_prepend", []) or [])
         if folders:
-            out += ["", "# libraries the engine build needs (only folders that exist)"]
-            out += [f"for d in {' '.join(_dq(f) for f in folders)}; do"]
-            out += ['  if [ -d "$d" ]; then export LD_LIBRARY_PATH="$d${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi']
-            out += ["done"]
-    env: list[str] = []
-    for name, entry in engines:
+            library_folders.append(folders)
         if name == "amber" and entry is not None and entry.amber_home:
-            env.append(f"export AMBERHOME={_dq(os.path.expanduser(entry.amber_home))}")
+            env.append(("AMBERHOME", _dq(os.path.expanduser(entry.amber_home))))
         if name == "gromacs" and entry is not None:
-            env += [f"export {k}={_dq(v)}" for k, v in entry.env.items()]
-            env.append("export GMX_MAXBACKUP=-1")
-    if env:
-        out += [""] + env
+            env += [(k, _dq(v)) for k, v in entry.env.items()]
+            env.append(("GMX_MAXBACKUP", "-1"))
     python = machine.python
-    if python.venv:
-        out += ["", "# the Python environment that holds mdjobs"]
-        out += [f"source {_dq(os.path.join(os.path.expanduser(python.venv), 'bin', 'activate'))}"]
-    elif python.conda:
-        base = os.path.expanduser(python.conda.base)
-        out += ["", "# the conda environment that holds mdjobs"]
-        out += [f"source {_dq(os.path.join(base, 'etc', 'profile.d', 'conda.sh'))}"]
-        out += [f"conda activate {shlex.quote(python.conda.env)}"]
-    out += [
-        "",
-        "# exit code 4 (wall-time budget reached, resubmit to continue) is reported to SLURM as success",
-        "export MDJOBS_WRAPPER=1",
-        f'exec mdjobs run {shlex.quote(str(workdir))} "$@"',
-        "",
-    ]
-    return "\n".join(out)
+    venv = os.path.join(os.path.expanduser(python.venv), "bin", "activate") if python.venv else None
+    conda_env = conda_sh = None
+    if not venv and python.conda:
+        conda_env = python.conda.env
+        conda_sh = os.path.join(os.path.expanduser(python.conda.base), "etc", "profile.d", "conda.sh")
+    return _template().render(
+        header=header(job, machine, workdir),
+        job_name=job.name,
+        method=plugin.name,
+        machine=machine_name,
+        workdir=workdir,
+        script=SCRIPT_NAME,
+        modules=modules,
+        library_folders=library_folders,
+        env=env,
+        venv=venv,
+        conda_env=conda_env,
+        conda_sh=conda_sh,
+    )

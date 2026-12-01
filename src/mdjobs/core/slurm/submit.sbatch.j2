@@ -1,0 +1,50 @@
+#!/bin/bash -l
+{% for line in header %}
+{{ line }}
+{% endfor %}
+
+# Job {{ job_name }} (method {{ method }}, machine {{ machine }}). Written by `mdjobs build`; a hand edit is kept.
+# Submit with `mdjobs submit {{ workdir | sh }}` (or `sbatch {{ script }}` from the job directory).
+set -o pipefail
+
+echo "================ submission record ================"
+echo "date: $(date '+%F %T')   host: $(hostname)   job: ${SLURM_JOB_ID:-none}"
+echo "command: mdjobs run "{{ workdir | sh }} "$*"
+echo "===================================================="
+{% if modules %}
+
+# modules: python first, then the engine
+if type module >/dev/null 2>&1; then
+{% for m in modules %}
+  module load {{ m | sh }}
+{% endfor %}
+  module list 2>&1
+fi
+{% endif %}
+{% for folders in library_folders %}
+
+# libraries the engine build needs (only folders that exist)
+for d in{% for f in folders %} {{ f | dq }}{% endfor %}; do
+  if [ -d "$d" ]; then export LD_LIBRARY_PATH="$d${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+done
+{% endfor %}
+{% if env %}
+
+{% for name, value in env %}
+export {{ name }}={{ value }}
+{% endfor %}
+{% endif %}
+{% if venv %}
+
+# the Python environment that holds mdjobs
+source {{ venv | dq }}
+{% elif conda_env %}
+
+# the conda environment that holds mdjobs
+source {{ conda_sh | dq }}
+conda activate {{ conda_env | sh }}
+{% endif %}
+
+# exit code 4 (wall-time budget reached, resubmit to continue) is reported to SLURM as success
+export MDJOBS_WRAPPER=1
+exec mdjobs run {{ workdir | sh }} "$@"

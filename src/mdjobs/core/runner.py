@@ -21,16 +21,18 @@ from .errors import ConfigError, ExitCode, MdjobsError
 from .jobdir import JOB_FILE, REPLACED_DIR, load_resolved, make_context
 from .proc import PHASE_ENV, PHASE_RUN, forward_signal
 from .stages import CheckpointedStage, GenerateStage, SegmentedStage, Stage, StageContext, StageResult, Status
-from .state import RUN_LOCK, SMOKE_LOCK, RunLock
+from .state import IDS_KEY, RUN_LOCK, SMOKE_LOCK, RunLock
 
 MAX_EXTENSIONS = 50  # a CheckStage that keeps extending is a bug in the method
 
 
 @dataclass
 class Hooks:
-    """Test hooks. after_stage may raise a BaseException to simulate a kill between stages."""
+    """after_stage (tests) may raise a BaseException to simulate a kill between stages. on_usr1 is called on SIGUSR1,
+    the end-of-allocation warning (staging copies the results)."""
 
     after_stage: Callable[[int, Stage], None] | None = None
+    on_usr1: Callable[[], None] | None = None
 
 
 def _warn_shortfall(ctx: StageContext, stage: Stage) -> None:
@@ -89,7 +91,13 @@ class Runner:
             forward_signal(signum)
 
         def on_usr1(signum, _frame):
-            log.warn("SIGUSR1 received (end-of-allocation warning): staging hooks arrive with M4; nothing to do yet")
+            if not self.hooks.on_usr1:
+                log.warn("SIGUSR1 received (end-of-allocation warning): the job runs in place, nothing to copy")
+                return
+            try:
+                self.hooks.on_usr1()
+            except Exception as e:  # never let the copy of the results stop the run
+                log.error(f"error while handling SIGUSR1: {type(e).__name__}: {e}")
 
         for sig, h in ((signal.SIGTERM, on_stop), (signal.SIGINT, on_stop), (signal.SIGUSR1, on_usr1)):
             old[sig] = signal.signal(sig, h)
@@ -166,7 +174,10 @@ class Runner:
         names = [s.name for s in stages]
         if len(set(names)) != len(names):
             raise ConfigError(f"method '{rj.plugin.name}' returned duplicate stage names: {names}")
-        ctx.state.mark_running(job=rj.job.name, method=rj.plugin.name, machine=rj.machine_name)
+        job_id = os.environ.get("SLURM_JOB_ID")
+        if job_id and job_id not in ctx.state.data.setdefault(IDS_KEY, []):
+            ctx.state.data[IDS_KEY].append(job_id)  # also for a job submitted by hand: build and status ask squeue
+        ctx.state.mark_running(job=rj.job.name, method=rj.plugin.name, machine=rj.machine_name, job_id=job_id)
         try:
             for adapter in engines.values():
                 adapter.preflight(ctx)

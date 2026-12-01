@@ -18,7 +18,8 @@ from mdjobs.core.runner import Hooks, Runner
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLE_MACHINES = REPO / "examples" / "machines.example.yaml"
-VOLATILE = {"state.json", "commands.log", "identity.json", "job.resolved.yaml", "job.yaml"}
+# submit.sbatch names the job directory, so it differs between two copies of the same job
+VOLATILE = {"state.json", "commands.log", "identity.json", "job.resolved.yaml", "job.yaml", "submit.sbatch"}
 
 
 class SimulatedKill(BaseException):

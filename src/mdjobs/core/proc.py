@@ -232,5 +232,34 @@ def _log(path: str | Path | None, line: str) -> None:
         fh.write(line + "\n")
 
 
+# --------------------------------------------------------------------------------------------- scheduler clients
+SCHEDULER_COMMANDS = ("sbatch", "squeue", "sacct", "scancel")
+
+
+@dataclass
+class SchedulerResult:
+    rc: int
+    out: str
+    err: str
+
+
+def run_scheduler(
+    argv: Sequence[str], *, cwd: str | Path | None = None, timeout: float = 120
+) -> SchedulerResult | None:
+    """A SLURM client command (submit, status, auto-resubmit). Allowed outside `mdjobs run`, and only these programs: an MD
+    engine can never be started this way. None when the program is not on PATH."""
+    if os.path.basename(argv[0]) not in SCHEDULER_COMMANDS:
+        raise EngineCallOutsideRun(f"not a scheduler command: {argv[0]}")
+    try:
+        done = subprocess.run(
+            list(argv), cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, check=False
+        )
+    except FileNotFoundError:
+        return None
+    except subprocess.TimeoutExpired:
+        return SchedulerResult(124, "", f"{argv[0]} did not answer within {timeout:g} s")
+    return SchedulerResult(done.returncode, done.stdout, done.stderr)
+
+
 def argv_str(argv: Sequence[str]) -> str:
     return shlex.join(argv)

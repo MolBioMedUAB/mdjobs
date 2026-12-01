@@ -202,6 +202,43 @@ def check_progress(h):
     assert last.text().startswith("finished")
 
 
+def check_staged(h, monkeypatch):
+    """A job staged through scratch, killed half way and resumed by the next job in a fresh scratch folder, gives the same
+    result files as an uninterrupted run in place."""
+    from mdjobs.core.slurm.staging import NEVER, execute
+
+    base_wd, base, _ = _baseline(h)
+    spec = h.plugin.outputs(jobdir.load_resolved(base_wd).job)
+
+    def staged(files):
+        return {
+            k: v
+            for k, v in files.items()
+            if not k.startswith(NEVER) and matches(k, spec.whitelist()) and not matches(k, spec.exclude)
+        }
+
+    machines = yaml.safe_load(h.machines.read_text())
+    machines["testbox"]["paths"]["scratch"] = "$SCRATCH"
+    h.machines.write_text(yaml.safe_dump(machines))
+    wd = h.build(h.write_job({"staging.need_mb": 1}, tag="staged"))
+    n_stages = len(h.plugin.stages(jobdir.load_resolved(wd).job))
+    for attempt, job_id in enumerate(("101", "102")):
+        monkeypatch.setenv("SLURM_JOB_ID", job_id)
+        monkeypatch.setenv("SCRATCH", str(h.tmp / "scratch" / job_id))
+
+        def hook(i, s):
+            if i == n_stages // 2:
+                raise SimulatedKill()
+
+        if attempt == 0:
+            with pytest.raises(SimulatedKill):
+                execute(wd, hooks=Hooks(after_stage=hook), install_signals=False)
+        else:
+            assert execute(wd, install_signals=False) == 0
+    got = {k: v for k, v in staged(h.snapshot(wd)).items() if not k.split("/")[0].isdigit()}
+    assert got == staged(base)
+
+
 def _models_in(annotation):
     """The pydantic models inside an annotation: Model, Model | None, list[Model], dict[str, Model], ..."""
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):

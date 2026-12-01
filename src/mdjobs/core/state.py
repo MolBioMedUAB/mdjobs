@@ -16,6 +16,7 @@ from . import log
 STATE_VERSION = 1
 RUN_LOCK = ".mdjobs.lock"  # held by `mdjobs run` for as long as it works in a job directory
 SMOKE_LOCK = ".mdjobs.smoke.lock"  # the same for `mdjobs run --smoke`
+IDS_KEY = "slurm_ids"  # every SLURM job id submitted for this directory
 
 
 def now_iso() -> str:
@@ -62,6 +63,12 @@ class StateHandle:
 
     def save(self) -> None:
         self.data["updated"] = now_iso()
+        try:  # ids recorded by another process meanwhile (submit --chain while the first job starts) are kept
+            on_disk = json.loads(self.path.read_text()).get(IDS_KEY)
+        except (OSError, ValueError, AttributeError):
+            on_disk = None
+        if on_disk:
+            self.data[IDS_KEY] = list(dict.fromkeys([*on_disk, *self.data.get(IDS_KEY, [])]))
         atomic_write_text(self.path, json.dumps(self.data, indent=2, sort_keys=True) + "\n")
 
     # ---- job level

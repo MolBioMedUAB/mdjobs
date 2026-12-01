@@ -1,20 +1,24 @@
-"""The `mdjobs` command line (CLAUDE.md §4). M0 provides validate, build, run, machine, methods and dev new-method.
+"""The `mdjobs` command line (CLAUDE.md §4): validate, build, submit, status, run, clone, machine, methods, dev new-method.
 
-validate, build and machine never start an engine (rule 4): `mdjobs run` is the only command that does.
+Only `mdjobs run` starts an engine (rule 4). submit and status call the SLURM client commands.
 Method-specific `mdjobs analyse <method> ...` subcommands come from MethodPlugin.cli().
 """
 
 from __future__ import annotations
 
 import functools
+import json
+import os
 from pathlib import Path
 from typing import Optional
 
 import typer
 
+from .core import clone as cloning
 from .core import jobdir, log, machines, registry
+from .core import status as job_status
 from .core.config import load_job
-from .core.errors import ExitCode, MdjobsError
+from .core.errors import ConfigError, ExitCode, MdjobsError
 
 app = typer.Typer(
     add_completion=False, no_args_is_help=True, help="YAML-driven configuration, submission and monitoring of MD jobs."
@@ -106,6 +110,80 @@ def build(
 
 
 @app.command()
+@guarded
+def submit(
+    target: Path = typer.Argument(..., help="Job YAML (built first) or a built job directory"),
+    chain: int = typer.Option(1, "--chain", help="Submit N jobs, each starting when the previous one ended."),
+    smoke: bool = typer.Option(False, "--smoke", help="Submit a smoke run (tiny version of every stage in dryrun/)."),
+    print_only: bool = typer.Option(False, "--print", help="Show the sbatch command(s) without submitting."),
+    machine: Optional[str] = MachineOpt,
+    machines_file: Optional[Path] = typer.Option(None, "--machines", help="machines.yaml"),
+) -> None:
+    """Build if needed, then sbatch. Jobs are submitted from the machine that runs them."""
+    from .core.slurm import submit as slurm_submit
+
+    if target.is_dir():
+        built = jobdir.load_resolved(target)
+        here = machines.detect_machine(machines_file, machine).name
+        if here != built.machine_name and not print_only:
+            raise ConfigError(f"{target} was built for machine '{built.machine_name}', but this is '{here}'")
+        workdir = built.workdir
+    else:
+        loaded = load_job(target, machines_file=machines_file, machine_name=machine)
+        if loaded.job.machine and loaded.job.machine != loaded.detected.name and not print_only:
+            raise ConfigError(
+                f"{target} names machine '{loaded.job.machine}', but this is '{loaded.detected.name}': submit it there"
+            )
+        issues = jobdir.core_issues(loaded)
+        for i in issues:
+            typer.echo(str(i), err=i.severity == "error")
+        if jobdir.has_errors(issues):
+            typer.echo("not submitting: fix the errors above", err=True)
+            raise typer.Exit(int(ExitCode.CONFIG_REFUSED))
+        for w in jobdir.build_job(loaded).warnings:
+            log.warn(w)
+        workdir = loaded.job.workdir
+    out = slurm_submit.submit(workdir, chain=chain, smoke=smoke, print_only=print_only)
+    if print_only:
+        typer.echo("\n".join(out))
+    else:
+        typer.echo(f"submitted {len(out)} job(s) for {workdir}: {' '.join(out)}")
+
+
+@app.command()
+@guarded
+def status(
+    targets: Optional[list[Path]] = typer.Argument(None, help="Job directories, folders or job YAMLs (default: .)"),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+    machine: Optional[str] = MachineOpt,
+    machines_file: Optional[Path] = typer.Option(None, "--machines", help="machines.yaml"),
+) -> None:
+    """Stage, progress, last exit and SLURM state of jobs. Reads files and asks squeue/sacct; never starts an engine."""
+    dirs = job_status.target_dirs(targets or [], machines_file=machines_file, machine=machine)
+    if not dirs:
+        typer.echo("no job directory found here (give a job directory or a job YAML)")
+        return
+    rows = [job_status.describe(d) for d in dirs]
+    job_status.add_queue(rows)
+    if as_json:
+        typer.echo(json.dumps(rows, indent=2))
+    else:
+        typer.echo(job_status.table(rows))
+
+
+@app.command()
+@guarded
+def clone(
+    job_yaml: Path = typer.Argument(..., help="Job YAML"),
+    replica: str = typer.Option(..., "--replica", help="Replica number(s): 2, 2-4 or 2,5"),
+) -> None:
+    """Write one job YAML per replica (JOB_rep2.yaml, ...); {replica} in workdir keeps their directories apart."""
+    for path in cloning.clone(job_yaml, cloning.parse_replicas(replica)):
+        typer.echo(f"wrote {path}")
+
+
+@app.command()
+@guarded
 def run(
     workdir: Path = typer.Argument(..., help="Built job directory"),
     smoke: bool = typer.Option(
@@ -116,9 +194,13 @@ def run(
     ),
 ) -> None:
     """JOB-SIDE entry point (called by submit.sbatch): runs the stages. The only command that starts an engine."""
-    from .core.runner import Runner
+    from .core.slurm.staging import execute
 
-    raise typer.Exit(Runner(workdir, smoke=smoke, allow_config_change=allow_config_change).run())
+    code = execute(workdir, smoke=smoke, allow_config_change=allow_config_change)
+    if code == ExitCode.WALLTIME and os.environ.get("MDJOBS_WRAPPER"):
+        log.info("wall-time budget reached (exit code 4, resubmit to continue): reported to SLURM as success")
+        code = 0
+    raise typer.Exit(code)
 
 
 @app.command()

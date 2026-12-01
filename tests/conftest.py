@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -44,6 +45,32 @@ def registry_state():
     """Run a test that registers extra methods, then forget them."""
     yield registry
     registry.reset()
+
+
+@pytest.fixture
+def slurm(tmp_path, monkeypatch):
+    """Fake SLURM clients first on PATH; returns a function that reads or edits the fake queue."""
+    bin_dir = tmp_path / "slurm_bin"
+    bin_dir.mkdir()
+    for program in ("sbatch", "squeue", "sacct"):
+        wrapper = bin_dir / program
+        wrapper.write_text(
+            f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve().parent}/mocks/fake_slurm.py" {program} "$@"\n'
+        )
+        wrapper.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("FAKE_SLURM_DIR", str(tmp_path))
+
+    def queue(set_state: str | None = None) -> list[dict]:
+        path = tmp_path / "queue.json"
+        jobs = json.loads(path.read_text()) if path.exists() else []
+        if set_state:
+            for job in jobs:
+                job["state"] = set_state
+            path.write_text(json.dumps(jobs))
+        return jobs
+
+    return queue
 
 
 def all_method_names() -> list[str]:

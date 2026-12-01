@@ -21,11 +21,22 @@ from .config import LoadedJob
 from .errors import ConfigError
 from .machines import REPO_ROOT, Machine
 from .plugin import Issue, error, warn
-from .state import RUN_LOCK, SMOKE_LOCK, StateHandle, atomic_write_text, is_job_active, lock_held
+from .slurm import sbatch
+from .slurm.queue import squeue
+from .state import IDS_KEY, RUN_LOCK, SMOKE_LOCK, StateHandle, atomic_write_text, is_job_active, lock_held
 
 RESOLVED_FILE = "job.resolved.yaml"
 JOB_FILE = "job.yaml"
 REPLACED_DIR = ".replaced"
+
+
+def recorded_ids(workdir: Path) -> list[str]:
+    """Every SLURM job id submitted for this directory, and the one that last wrote state.json."""
+    data = StateHandle(workdir / "state.json").data
+    ids = [str(i) for i in data.get(IDS_KEY, [])]
+    if data.get("job_id"):
+        ids.append(str(data["job_id"]))
+    return list(dict.fromkeys(ids))
 
 
 def git_hash(repo: Path = REPO_ROOT) -> str:
@@ -295,7 +306,27 @@ def build_job(loaded: LoadedJob, *, force: bool = False, clear_stale: bool = Fal
                     f"{workdir}: an `mdjobs run` process holds {lock_name}; not touching the directory of a queued or running "
                     "job. Wait for it to end, or use another workdir."
                 )
+        ids = recorded_ids(workdir)
+        listed = squeue(ids) if ids else None  # None = not asked, or squeue cannot answer
+        if listed:
+            shown = ", ".join(f"{i} ({s})" for i, s in listed.items())
+            raise ConfigError(
+                f"{workdir}: SLURM job(s) {shown} of this directory are queued or running; not touching it. Wait or scancel them."
+            )
+        if ids and listed is None and not clear_stale:
+            raise ConfigError(
+                f"{workdir}: squeue cannot be asked about SLURM job(s) {', '.join(ids)} of this directory; not touching it. "
+                "Check them by hand, then use `mdjobs build ... --clear-stale`."
+            )
         active, why = is_job_active(workdir / "state.json")
+        if active and listed == {}:
+            data = StateHandle(workdir / "state.json").data
+            # a 'running' record without a job id comes from a run outside SLURM, which squeue cannot know about
+            if data.get("status") == "queued" or data.get("job_id"):
+                report.warnings.append(
+                    f"{why}, but squeue no longer lists job(s) {', '.join(ids)}: the record is stale"
+                )
+                active = False
         if active and not clear_stale:
             raise ConfigError(
                 f"{workdir}: {why}; not touching the directory of a queued or running job. Check `squeue`: if the job is gone "
@@ -326,6 +357,9 @@ def build_job(loaded: LoadedJob, *, force: bool = False, clear_stale: bool = Fal
     with tempfile.TemporaryDirectory(prefix=".build-", dir=workdir) as tmp_s:
         tmp = Path(tmp_s)
         plugin.build(job, tmp)
+        script = sbatch.render(job, plugin, loaded.machine, loaded.detected.name, workdir)
+        (tmp / sbatch.SCRIPT_NAME).write_text(script)
+        (workdir / sbatch.LOG_DIR).mkdir(exist_ok=True)  # SLURM does not create the folder of --output
         manifest_new = dict(manifest_old)
         for rel in _rendered_files(tmp):
             src, dst = tmp / rel, workdir / rel

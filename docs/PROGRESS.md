@@ -235,3 +235,25 @@ Fixed, with regression tests: the recorded `prod.tpr` length ignored a hand-edit
 wrong); a `from_state` job could not run once its source folder was moved; three narrow kill/rounding cases (extension record,
 unchecked tpr, lengths with more than 6 digits). Not reviewed by it, covered only by tests: parity of mdp/grompp/PLUMED
 output with the legacy driver.
+
+## M4 — submit, status, staging (implemented overnight, 2026-12-01)
+
+| area | files |
+|---|---|
+| core | `core/slurm/{sbatch,queue,submit,staging}.py`, `core/status.py`, `core/clone.py`; `proc.run_scheduler` (only sbatch, squeue, sacct, scancel); runner `Hooks.on_usr1`, records `SLURM_JOB_ID`; `build` writes `submit.sbatch` and `logs/` and asks squeue |
+| CLI | `submit` (`--chain`, `--smoke`, `--print`), `status` (`--json`), `clone --replica`, `run` stages through scratch and auto-resubmits |
+| tests | `tests/core/test_slurm.py` (fake sbatch/squeue/sacct), `tests/core/test_staging.py`, conformance 10 (staged, killed, resumed) for every method |
+
+- Not done: SLURM arrays (`ArrayStage` is still an interface; no method uses one).
+- `submit.sbatch` is built in plain Python (Jinja2 not installed): DEVIATIONS 48.
+- Nothing submitted to a real SLURM. First checks on a cluster: `mdjobs submit --print`, read `submit.sbatch`, then a
+  `--smoke` submission; on csuc, a staged job with `results_to` data and a short `--time` to see USR1 copy the results.
+
+### M4 review — "changes required" (read 8 files, ran no tests), all findings fixed with regression tests
+
+Two blockers: a separate results folder carried no owner, so a job could continue another run's files after `build --force`;
+a staged job's id reached the job directory only at the first copy-back, so `build` could treat a running job as stale.
+Also fixed: failed copies were ignored; SIGUSR1 outside the run killed the process; removed files were retired on a single
+listing and could overwrite earlier retired copies; done markers could arrive before their data; `submit` and auto-resubmit
+read "squeue did not answer" as "nothing queued"; workdirs with spaces produced a broken batch script; ids recorded during a
+chain could be lost.

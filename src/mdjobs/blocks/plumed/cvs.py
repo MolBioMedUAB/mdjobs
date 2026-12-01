@@ -21,7 +21,27 @@ def alpharmsd(label: str, first_residue: int, last_residue: int, r0: float) -> s
     )
 
 
-def distance(label: str, atom_a: int, atom_b: int) -> str:
+def com(label: str, atoms: Sequence[int]) -> str:
+    return f"{label}: COM ATOMS=" + ",".join(map(str, atoms))
+
+
+def coordination(
+    label: str, group_a: Sequence[int], group_b: Sequence[int], r0: float, nn: int | None, mm: int | None
+) -> str:
+    a, b = ",".join(map(str, group_a)), ",".join(map(str, group_b))
+    line = f"{label}: COORDINATION GROUPA={a} GROUPB={b} R_0={r0}"
+    return line + (f" NN={nn}" if nn is not None else "") + (f" MM={mm}" if mm is not None else "")
+
+
+def torsion(label: str, atoms: Sequence[int]) -> str:
+    return f"{label}: TORSION ATOMS=" + ",".join(map(str, atoms))
+
+
+def rmsd(label: str, reference: str, kind: str) -> str:
+    return f"{label}: RMSD REFERENCE={reference} TYPE={kind}"
+
+
+def distance(label: str, atom_a: int | str, atom_b: int | str) -> str:
     return f"{label}: DISTANCE ATOMS={atom_a},{atom_b}"
 
 

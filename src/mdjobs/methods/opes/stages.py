@@ -3,7 +3,9 @@ monitor run and OPES-explore production with the helix preset (opes_pipeline/mak
 
 from __future__ import annotations
 
+import os
 import shlex
+from pathlib import Path
 
 from mdjobs.blocks.gromacs.stages import (
     GromacsRun,
@@ -13,7 +15,8 @@ from mdjobs.blocks.gromacs.stages import (
     preparation_chain,
     start_files_stage,
 )
-from mdjobs.blocks.gromacs.topology import protein_atom_count, read_gro
+from mdjobs.blocks.gromacs.topology import ndx_atoms, protein_atom_count, read_gro
+from mdjobs.blocks.plumed import general
 from mdjobs.blocks.plumed.presets import helix_alpharmsd
 from mdjobs.core import log
 from mdjobs.core.stages import Stage, StageContext
@@ -92,6 +95,47 @@ def helix_spec(job, gly: str, cvarg: str, restart: bool, mode: str) -> helix_alp
     )
 
 
+def uses_alpharmsd(job) -> bool:
+    return job.plumed is None or any(cv.type == "alpharmsd" for cv in job.plumed.cvs)
+
+
+def rmsd_references(job) -> dict[str, Path]:
+    """{CV name: the reference file the job names}."""
+    return {cv.name: cv.reference for cv in job.plumed.cvs if cv.type == "rmsd"} if job.plumed else {}
+
+
+def general_writer(job):
+    run = gromacs_run(job)
+
+    def write(ctx: StageContext, directory: str, gly: str, cvarg: str, restart: bool, mode: str) -> None:
+        gro = read_gro(ctx.path(run.gro))
+        n_protein = job.system.protein_atoms
+        if n_protein == "auto":
+            n_protein = protein_atom_count(gro, job.system.protein_end_resname)
+        target = ctx.path(directory)
+        references = {
+            name: os.path.relpath(ctx.path(input_name(path)), target) for name, path in rmsd_references(job).items()
+        }
+        result = general.build(
+            general.System(gro.atoms, n_protein, ndx_atoms(ctx.path(run.ndx))),
+            job.plumed,
+            temperature=float(job.md.temp_k),
+            mode=mode,
+            gly=gly,
+            cvarg=cvarg,
+            restart=restart,
+            references=references,
+        )
+        if mode != "probe":
+            for line in result.resolved:
+                log.info(f"CV atoms {line}")
+        if result.molinfo_pdb is not None:
+            atomic_write_text(target / general.MOLINFO_FILE, result.molinfo_pdb)
+        atomic_write_text(target / "plumed.dat", result.plumed_dat)
+
+    return write
+
+
 def plumed_writer(job):
     run = gromacs_run(job)
 
@@ -113,11 +157,12 @@ def plumed_writer(job):
 def build_stages(job) -> list[Stage]:
     run = gromacs_run(job)
     protocol = PlumedProtocol(
-        writer=plumed_writer(job),
-        candidates=VARIANTS,
+        writer=general_writer(job) if job.plumed else plumed_writer(job),
+        # without an alpharmsd there is no naming variant to find: the probe only checks that PLUMED takes the input
+        candidates=VARIANTS if uses_alpharmsd(job) else VARIANTS[:1],
         unbiased_files=("unbiased_colvar.dat", "unbiased_windows.dat"),
         production_files=("COLVAR", "Kernels.data", "State.data", "windows.dat"),
-        structure_files=(helix_alpharmsd.MOLINFO_FILE,),
+        structure_files=(helix_alpharmsd.MOLINFO_FILE,) if uses_alpharmsd(job) else (),
     )
     if job.start.mode == "from_state":
         prefix = job.start.prefix

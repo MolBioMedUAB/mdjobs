@@ -14,10 +14,12 @@ from mdjobs.blocks.gromacs.topology import (
     ca_residues,
     gro_complete,
     local_includes,
+    ndx_atoms,
     ndx_groups,
     protein_atom_count,
     read_gro,
 )
+from mdjobs.blocks.plumed import general
 from mdjobs.core import log
 from mdjobs.core.errors import ConfigError
 from mdjobs.core.identity import sha256_file
@@ -26,7 +28,7 @@ from mdjobs.core.plugin import Issue, MethodPlugin, OutputSpec, Progress, error,
 from mdjobs.core.proc import PHASE_ENV, PHASE_RUN
 
 from .config import OpesMethodConfig, parse_range
-from .stages import VARIANTS, build_stages, helix_ranges
+from .stages import VARIANTS, build_stages, helix_ranges, rmsd_references
 
 PREPARATION = ("em1", "em2", "heat", "density", "calpha", "equil")
 
@@ -101,6 +103,8 @@ def _identity_inputs(job) -> dict[str, tuple[Path, str]]:
         for ext in ("gro", "cpt"):
             name = f"{job.start.prefix}.{ext}"
             out[f"start_{ext}"] = (job.start.from_dir / name, f"inputs/start/{name}")
+    for cv, path in rmsd_references(job).items():
+        out[f"ref_{cv}"] = (path, f"inputs/{path.name}")
     return out
 
 
@@ -129,6 +133,8 @@ class OpesPlugin(MethodPlugin):
             if not path.is_file():
                 issues.append(error("file-missing", f"{path} does not exist", key))
         for name, (source, _) in _identity_inputs(job).items():
+            if name.startswith("ref_") and not source.is_file():
+                issues.append(error("file-missing", f"{source} does not exist", f"plumed.cvs.{name[4:]}.reference"))
             if source.resolve().is_relative_to(job.workdir.resolve()):
                 issues.append(
                     error(
@@ -140,6 +146,10 @@ class OpesPlugin(MethodPlugin):
                 )
         if len({p.name for _, p in files}) < len(files):
             issues.append(error("input-names", "top, gro and ndx need three different file names", "system"))
+        references = set(rmsd_references(job).values())  # they are copied into inputs/ next to the other files
+        taken = {p.name for _, p in files} | {f"{stage}.mdp" for stage in (*PREPARATION, "unbiased", "prod")}
+        if len({p.name for p in references}) < len(references) or taken & {p.name for p in references}:
+            issues.append(error("input-names", "the reference files need names of their own", "plumed.cvs"))
         if system.top.is_file() and (included := local_includes(system.top)):
             issues.append(
                 error(
@@ -158,7 +168,7 @@ class OpesPlugin(MethodPlugin):
             if missing:
                 issues.append(error("ndx-groups", f"the index file has no group {', '.join(missing)}", "system.ndx"))
         if system.gro.is_file():
-            issues += self._check_residues(job)
+            issues += self._check_plumed(job) if job.plumed else self._check_residues(job)
         if job.start.mode == "from_state":
             issues += self._check_source(job)
         if job.prod.maxh == "machine" and machine.maxh is None:
@@ -213,6 +223,31 @@ class OpesPlugin(MethodPlugin):
             )
         return issues
 
+    def _check_plumed(self, job) -> list[Issue]:
+        """Resolve every atom selection now, so that a wrong one never reaches the queue."""
+        try:
+            gro = read_gro(job.system.gro)
+            n_protein = _protein_atoms(job, gro)
+            groups = ndx_atoms(job.system.ndx) if job.system.ndx.is_file() else {}
+        except ConfigError as e:
+            return [error("structure", str(e), "system.gro")]
+        try:
+            result = general.build(
+                general.System(gro.atoms, n_protein, groups),
+                job.plumed,
+                temperature=float(job.md.temp_k),
+                mode="production",
+                gly="HA1",
+                cvarg="helix.lessthan",
+                restart=False,
+                references={name: f"inputs/{path.name}" for name, path in rmsd_references(job).items()},
+            )
+        except ConfigError as e:
+            return [error("cv-atoms", str(e), "plumed.cvs")]
+        for line in result.resolved:
+            log.info(f"plumed.cvs {line}")
+        return []
+
     def _check_source(self, job) -> list[Issue]:
         source = job.start.from_dir
         if not source.is_dir():
@@ -240,7 +275,7 @@ class OpesPlugin(MethodPlugin):
     def build(self, job, workdir: Path) -> None:
         inputs = workdir / "inputs"
         inputs.mkdir(parents=True, exist_ok=True)
-        for path in (job.system.top, job.system.gro, job.system.ndx):
+        for path in (job.system.top, job.system.gro, job.system.ndx, *rmsd_references(job).values()):
             shutil.copyfile(path, inputs / path.name)
         lengths = _lengths(job)
         if job.start.mode == "full":
@@ -266,21 +301,30 @@ class OpesPlugin(MethodPlugin):
     def identity(self, job) -> dict:
         """The sha256 of every input is a field (not an entry of `files`), because the file that counts differs between build
         (the source) and run (the job's copy)."""
-        o = job.opes
         files = {name: _counting_file(job, *pair) for name, pair in _identity_inputs(job).items()}
         fields = {f"sha256_{name}": sha256_file(path) for name, path in files.items()}
         fields |= {
             "protein_atoms": _protein_atoms(job, read_gro(files["gro"])),
-            "cv1": o.cv1.residues,
-            "cv2": o.cv2.residues if o.cv2 else "",
-            "r0_nm": o.r0_nm,
-            "barrier_kj": o.barrier_kj,
             "temp_k": job.md.temp_k,
-            "ee_residues": o.ee_residues,
-            "monitor_ranges": o.monitor_ranges,
-            "monitor_windows": o.monitor_windows or "",
             "start": job.start.mode if job.start.mode == "full" else f"from_state:{job.start.prefix}",
         }
+        if job.plumed:
+            # CVs and biases (they set the COLVAR columns and the ensemble), not how often things are written
+            block = job.plumed.model_dump(mode="json", exclude={"print": True, "bias": {"opes": {"state_stride"}}})
+            for cv in block["cvs"]:
+                cv.pop("reference", None)  # its content is hashed above
+            fields["plumed"] = block
+        else:
+            o = job.opes
+            fields |= {
+                "cv1": o.cv1.residues,
+                "cv2": o.cv2.residues if o.cv2 else "",
+                "r0_nm": o.r0_nm,
+                "barrier_kj": o.barrier_kj,
+                "ee_residues": o.ee_residues,
+                "monitor_ranges": o.monitor_ranges,
+                "monitor_windows": o.monitor_windows or "",
+            }
         return {"fields": fields, "files": []}
 
     def outputs(self, job) -> OutputSpec:

@@ -1,0 +1,37 @@
+# OPES on freely defined collective variables (the general `plumed:` block instead of the helix preset `opes:`).
+# The values are placeholders for the tiny example system: choose your own CVs, barrier, pace and walls.
+# PLUMED units: nm, rad, kJ/mol. Atoms: by index group, or residue / residues / resname plus atom names.
+# `mdjobs validate` prints the atoms each selection resolves to.
+schema: 1
+name: example_opes_plumed_cvs_rep1
+method: opes
+replica: 1
+workdir: "{home}/md/example/opes_plumed_cvs/rep{replica}"
+system: {top: example.top, gro: example.gro, ndx: example.ndx}
+md: {temp_k: 310.0}
+start: {mode: full}
+stages: {em1_steps: 3000, em2_steps: 10000, heat_ps: 100, dens_ps: 500, ca_ps: 1000, equil_ns: 5, unbiased_ns: 50}
+prod: {ns: 200, save_ps: 20, seed: auto, maxh: machine}
+plumed:
+  cvs:
+    - {name: d_ends, type: distance, a: {residue: 2, atoms: CA}, b: {residue: 13, atoms: CA}}
+    - name: contacts
+      type: coordination
+      a: {residues: 2-5, atoms: CA}
+      b: {residues: 10-13, atoms: CA}
+      r0_nm: 0.8
+    - name: phi
+      type: torsion
+      atoms:
+        - {residue: 2, atoms: C}
+        - {residue: 3, atoms: N}
+        - {residue: 3, atoms: CA}
+        - {residue: 3, atoms: C}
+    - {name: rg, type: gyration, atoms: {residues: 2-13, atoms: CA}}
+    - {name: helix, type: alpharmsd, residues: 2-13}
+  bias:
+    opes: {type: opes_metad, args: [d_ends, helix], barrier_kj: 40, pace: 500, state_stride: 5000}
+    walls:
+      - {type: upper, arg: d_ends, at: 3.0, kappa: 200.0}
+  print: {stride: 500}
+slurm: {time: "24:00:00", cpus_per_task: 8, gpus: 1, partition: null}

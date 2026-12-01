@@ -143,7 +143,7 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | `prod.save_ps` | number | `20` | legacy script |
 | `prod.seed` | integer or `auto` | `"auto"` | user decision (2026, CLAUDE.md §12: replica*100000+1) |
 | `prod.maxh` | number or `machine` | `"machine"` | legacy script (MAXH; 23.3 h when the machine gives none) |
-| `opes` | block | see below |  |
+| `opes` | block or null | `null` | agent proposal — unconfirmed (null with a `plumed:` block; otherwise the helix preset with the defaults below) |
 | `opes.cv1` | block | see below |  |
 | `opes.cv1.residues` | text | required |  |
 | `opes.cv2` | block or null | `null` | legacy script |
@@ -157,6 +157,84 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | `opes.ee_residues` | text | `"172-198"` | legacy script |
 | `opes.monitor_ranges` | list of text | `[]` | legacy script |
 | `opes.monitor_windows` | text or null | `null` | legacy script |
+| `plumed` | block or null | `null` | user decision 2026-12-01 (general block, CLAUDE.md §5) |
+| `plumed.cvs` | list of block or block or block or block or block or block | required |  |
+| `plumed.cvs.name` | text | required |  |
+| `plumed.cvs.type` | `distance` | required |  |
+| `plumed.cvs.a` | list of block | required |  |
+| `plumed.cvs.a.group` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.residue` | integer or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.residues` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.resname` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.atoms` | list of text | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b` | list of block | required |  |
+| `plumed.cvs.b.group` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.residue` | integer or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.residues` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.resname` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.atoms` | list of text | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.name` | text | required |  |
+| `plumed.cvs.type` | `coordination` | required |  |
+| `plumed.cvs.a` | list of block | required |  |
+| `plumed.cvs.a.group` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.residue` | integer or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.residues` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.resname` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.atoms` | list of text | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b` | list of block | required |  |
+| `plumed.cvs.b.group` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.residue` | integer or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.residues` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.resname` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.atoms` | list of text | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.r0_nm` | number | required | legacy script (alpharmsd) |
+| `plumed.cvs.nn` | integer or null | `null` | agent proposal — unconfirmed (PLUMED's own default is used) |
+| `plumed.cvs.mm` | integer or null | `null` | agent proposal — unconfirmed (PLUMED's own default is used) |
+| `plumed.cvs.name` | text | required |  |
+| `plumed.cvs.type` | `torsion` | required |  |
+| `plumed.cvs.atoms` | list of block | required |  |
+| `plumed.cvs.atoms.group` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.residue` | integer or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.residues` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.resname` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.atoms` | list of text | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.name` | text | required |  |
+| `plumed.cvs.type` | `rmsd` | required |  |
+| `plumed.cvs.reference` | path | required |  |
+| `plumed.cvs.rmsd_type` | `OPTIMAL` or `SIMPLE` | `"OPTIMAL"` | agent proposal — unconfirmed |
+| `plumed.cvs.name` | text | required |  |
+| `plumed.cvs.type` | `gyration` | required |  |
+| `plumed.cvs.atoms` | list of block | required |  |
+| `plumed.cvs.atoms.group` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.residue` | integer or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.residues` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.resname` | text or null | `null` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.atoms` | list of text | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.name` | text | required |  |
+| `plumed.cvs.type` | `alpharmsd` | required |  |
+| `plumed.cvs.residues` | text | required |  |
+| `plumed.cvs.r0_nm` | number | `0.08` | legacy script (alpharmsd) |
+| `plumed.bias` | block | required |  |
+| `plumed.bias.opes` | block | required |  |
+| `plumed.bias.opes.type` | `opes_explore` or `opes_metad` | required |  |
+| `plumed.bias.opes.args` | list of text | required |  |
+| `plumed.bias.opes.barrier_kj` | number | required |  |
+| `plumed.bias.opes.pace` | integer | required |  |
+| `plumed.bias.opes.sigma` | list of number or null | `null` | legacy script (null = SIGMA=ADAPTIVE) |
+| `plumed.bias.opes.sigma_min` | list of number or null | `null` | agent proposal — unconfirmed (no minimum: the legacy 0.1 suits only helicity) |
+| `plumed.bias.opes.state_stride` | integer | `5000` | legacy script |
+| `plumed.bias.walls` | list of block | `[]` | user decision 2026-12-01 (walls and restraints) |
+| `plumed.bias.walls.type` | `upper` or `lower` | required |  |
+| `plumed.bias.walls.arg` | text | required |  |
+| `plumed.bias.walls.at` | number | required |  |
+| `plumed.bias.walls.kappa` | number | required |  |
+| `plumed.bias.walls.exp` | integer or null | `null` | agent proposal — unconfirmed (PLUMED's own default is used) |
+| `plumed.bias.restraints` | list of block | `[]` | user decision 2026-12-01 (walls and restraints) |
+| `plumed.bias.restraints.arg` | text | required |  |
+| `plumed.bias.restraints.at` | number | required |  |
+| `plumed.bias.restraints.kappa` | number | required |  |
+| `plumed.print` | block | see below |  |
+| `plumed.print.stride` | integer | `500` | legacy script |
 | `engine` | block | see below |  |
 | `engine.plumed_num_threads` | integer | `1` | legacy script (measured: ALPHARMSD 160x slower with the GROMACS thread count) |
 | `engine.gpu_flags` | text | `"-nb gpu -pme gpu"` | legacy script |

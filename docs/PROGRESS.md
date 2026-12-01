@@ -302,3 +302,10 @@ HMR file; `build --force` could be blocked by the old run's HMR record; `blocks`
 COLVAR line; `--help`/`--print` were detached on machines with `analysis.detach`; added warnings for a topology that does not
 look repartitioned and for a conversion with no metal residue found. Not reviewed: `check_topology` port, adapter argv for
 `trjconv`, CLI wiring.
+
+## After M7 (2026-12-01)
+- User decisions applied: OPES barrier default 100; staged results go to `paths.data` when the machine has one; the
+  overnight deviations marked decided; `submit.sbatch` rendered from a Jinja2 template.
+- `docs/DESIGN_array_stage.md`: proposal for SLURM job arrays, waiting for approval.
+- General `plumed:` block, part 1 (distance, coordination, torsion, rmsd, gyration, alpharmsd; OPES explore/metad, walls,
+  restraints). Mock engine only. Still to do: well-tempered metadynamics and moving restraints, then path CVs and funnel.

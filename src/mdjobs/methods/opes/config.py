@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from mdjobs.blocks.gromacs.config import (
     EngineSettings,
@@ -16,6 +16,7 @@ from mdjobs.blocks.gromacs.config import (
     StagesConfig,
     StartConfig,
 )
+from mdjobs.blocks.plumed.config import PlumedBlock
 from mdjobs.core.config import JobModel
 
 _RANGE = re.compile(r"(\d+)-(\d+)")
@@ -83,6 +84,15 @@ class OpesMethodConfig(JobModel):
     start: StartConfig = StartConfig()
     stages: StagesConfig = StagesConfig()
     prod: ProdConfig = ProdConfig()
-    opes: OpesBlock = OpesBlock()
+    opes: OpesBlock | None = None  # the helix preset; the default when no `plumed:` block is given
+    plumed: PlumedBlock | None = None  # any other CVs and biases
     engine: EngineSettings = EngineSettings()
     site_report: SiteReportConfig | None = None
+
+    @model_validator(mode="after")
+    def _one_definition(self) -> "OpesMethodConfig":
+        if self.opes is not None and self.plumed is not None:
+            raise ValueError("give either `opes:` (the helix preset) or `plumed:`, not both")
+        if self.opes is None and self.plumed is None:
+            self.opes = OpesBlock()
+        return self

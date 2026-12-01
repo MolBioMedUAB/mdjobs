@@ -91,6 +91,24 @@ def ndx_groups(path: str | Path) -> list[str]:
         raise ConfigError(f"{path}: not a readable index file ({e})") from e
 
 
+def ndx_atoms(path: str | Path) -> dict[str, list[int]]:
+    """{group name: atom numbers} of an index file."""
+    groups: dict[str, list[int]] = {}
+    current: list[int] | None = None
+    try:
+        for raw in Path(path).read_text().splitlines():
+            line = raw.split(";")[0].strip()
+            if line.startswith("["):
+                current = groups.setdefault(line[1:-1].strip(), [])
+            elif line:
+                if current is None:
+                    raise ValueError("atom numbers before the first [ group ]")
+                current.extend(int(x) for x in line.split())
+    except (OSError, ValueError) as e:
+        raise ConfigError(f"{path}: not a readable index file ({e})") from e
+    return groups
+
+
 def local_includes(top: str | Path) -> list[str]:
     """#include targets that exist next to the topology: such a .top is not self-contained and copies would miss them."""
     base = Path(top).parent

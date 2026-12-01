@@ -39,7 +39,19 @@ A wall-time stop of `unbiased` or `prod` exits 4; the next job continues from th
 `inputs/prod.mdp` made before `prod.tpr` exists is used as it is.
 
 ## YAML block
-See `examples/opes_full_2d.yaml` (every field with its default) and `examples/opes_from_state_1d.yaml`.
+See `examples/opes_full_2d.yaml` (every field with its default), `examples/opes_from_state_1d.yaml` and
+`examples/opes_plumed_cvs.yaml`.
+
+### General `plumed:` block
+Given instead of `opes:`. It replaces only the PLUMED input; stages, files and resume are the same.
+- `cvs`: `distance` (atoms or centres of mass), `coordination`, `torsion`, `rmsd` (a reference PDB, copied into
+  `inputs/`), `gyration`, `alpharmsd`.
+- Atoms: `{group: NDX_NAME}`, or one of `residue`, `residues`, `resname` with `atoms: [names]`. `validate` prints them.
+- `bias`: one `opes` (`opes_explore` or `opes_metad`; `barrier_kj`, `pace` and `args` have no default), any number of
+  `walls` and `restraints` (`at`, `kappa` in PLUMED units: nm, rad, kJ/mol).
+- COLVAR columns: every CV, `opes.bias rct zed neff nker`, then `wallN.bias`, `restraintN.bias`.
+- Without an `alpharmsd` CV the variant probe only checks that PLUMED accepts the input.
+- Not yet: well-tempered metadynamics, moving restraints, path CVs, funnel.
 
 ## Defaults and provenance
 | field | default | provenance: literature (DOI) / user decision (date) / legacy script / agent proposal — unconfirmed |
@@ -77,15 +89,44 @@ See `examples/opes_full_2d.yaml` (every field with its default) and `examples/op
 | `engine.gpu_flags` | `-nb gpu -pme gpu` | legacy script |
 | `engine.maxwarn` | 0 | legacy script |
 | `site_report` | null | legacy script (fe_report.py was always on; now a YAML hook, DEVIATIONS 7) |
+| `opes` | null | agent proposal — unconfirmed (null with a `plumed:` block; otherwise the helix preset with the defaults below) |
+| `plumed` | null | user decision 2026-12-01 (general block, CLAUDE.md §5) |
+| `plumed.cvs.a.group` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.residue` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.residues` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.resname` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.a.atoms` | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.group` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.residue` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.residues` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.resname` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.b.atoms` | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.group` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.residue` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.residues` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.resname` | null | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.atoms.atoms` | `[]` | user decision 2026-12-01 (atoms by names or ndx groups) |
+| `plumed.cvs.nn` | null | agent proposal — unconfirmed (PLUMED's own default is used) |
+| `plumed.cvs.mm` | null | agent proposal — unconfirmed (PLUMED's own default is used) |
+| `plumed.cvs.rmsd_type` | `OPTIMAL` | agent proposal — unconfirmed |
+| `plumed.cvs.r0_nm` | 0.08 | legacy script (alpharmsd) |
+| `plumed.bias.opes.sigma` | null | legacy script (null = SIGMA=ADAPTIVE) |
+| `plumed.bias.opes.sigma_min` | null | agent proposal — unconfirmed (no minimum: the legacy 0.1 suits only helicity) |
+| `plumed.bias.opes.state_stride` | 5000 | legacy script |
+| `plumed.bias.walls` | `[]` | user decision 2026-12-01 (walls and restraints) |
+| `plumed.bias.walls.exp` | null | agent proposal — unconfirmed (PLUMED's own default is used) |
+| `plumed.bias.restraints` | `[]` | user decision 2026-12-01 (walls and restraints) |
+| `plumed.print.stride` | 500 | legacy script |
 
 `opes.cv1` defaults to `{residues: 172-198}` (legacy FIRST/LAST: ALOX5 helix alpha2).
 
 ## Identity fields
 The sha256 of `system.top/gro/ndx` (from_state also of `<prefix>.gro` and `.cpt`), the protein atom count, cv1, cv2, r0,
-barrier, temperature, ee range, monitor ranges and windows, start mode and prefix. `build` reads the files the job YAML names;
+barrier, temperature, ee range, monitor ranges and windows (with `plumed:`, the CVs, the bias and the reference files
+instead), start mode and prefix. `build` reads the files the job YAML names;
 `run` reads the job's own copies in `inputs/`, so a built job does not depend on other folders (and an edited copy refuses
 the run). Inputs must lie outside the job directory. Not identity:
-lengths (a longer `prod.ns` extends the run), seed (only used before `prod.tpr` exists), pace, sigma_min, strides, engine
+lengths (a longer `prod.ns` extends the run), `plumed.print`, `state_stride`, seed (only used before `prod.tpr` exists), pace, sigma_min, strides, engine
 settings, SLURM resources.
 
 ## Outputs and analysis
@@ -103,4 +144,4 @@ mirfakts, then check that a cancelled heat stage leaves no `heat.gro`, and that 
 
 ## Open questions for the user
 - Is `gmx convert-tpr -extend` acceptable to extend a finished production (the legacy driver could not)?
-- The general `plumed: {cvs, bias, print}` block (CLAUDE.md §5) is not implemented; which CVs/biases are needed first?
+- The general `plumed:` block has only been run on the mock engine: PLUMED must confirm its syntax in a `--smoke` run.

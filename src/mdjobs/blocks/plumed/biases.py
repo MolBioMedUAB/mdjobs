@@ -24,6 +24,37 @@ def opes_explore(
     )
 
 
+def opes(
+    args: Sequence[str],
+    *,
+    explore: bool,
+    pace: int,
+    barrier: float,
+    temperature: float,
+    sigma: Sequence[float] | None,
+    sigma_min: Sequence[float] | None,
+    state_stride: int,
+    restart: bool,
+) -> str:
+    """OPES_METAD or OPES_METAD_EXPLORE, labelled `opes`, with the files of opes_explore."""
+    line = f"opes: {'OPES_METAD_EXPLORE' if explore else 'OPES_METAD'} ARG={','.join(args)} PACE={pace} "
+    line += f"BARRIER={float(barrier)} TEMP={float(temperature)} "
+    line += "SIGMA=" + (",".join(str(float(v)) for v in sigma) if sigma else "ADAPTIVE")
+    if sigma_min:
+        line += " SIGMA_MIN=" + ",".join(str(float(v)) for v in sigma_min)
+    line += f" FILE=Kernels.data STATE_WFILE=State.data STATE_WSTRIDE={state_stride}"
+    return line + (" STATE_RFILE=State.data" if restart else "")
+
+
+def wall(label: str, side: str, arg: str, at: float, kappa: float, exp: int | None) -> str:
+    kind = "UPPER_WALLS" if side == "upper" else "LOWER_WALLS"
+    return f"{label}: {kind} ARG={arg} AT={float(at)} KAPPA={float(kappa)}" + (f" EXP={exp}" if exp else "")
+
+
+def restraint(label: str, arg: str, at: float, kappa: float) -> str:
+    return f"{label}: RESTRAINT ARG={arg} AT={float(at)} KAPPA={float(kappa)}"
+
+
 def print_line(stride: int, args: Sequence[str], file: str) -> str:
     return f"PRINT STRIDE={stride} ARG={','.join(args)} FILE={file}"
 

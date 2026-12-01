@@ -84,7 +84,7 @@ def core_issues(loaded: LoadedJob) -> list[Issue]:
                     hint,
                 )
             )
-    results_to = job.staging.results_to or machine.staging.results_to or "home"
+    results_to = machine.results_to(job.staging.results_to)
     if results_to == "data" and not machine.paths.data:
         issues.append(
             error(
@@ -106,7 +106,7 @@ def core_issues(loaded: LoadedJob) -> list[Issue]:
         issues.append(
             warn(
                 "staging-default",
-                f"machine '{det.name}' has a scratch area; results_to defaults to 'home'",
+                f"machine '{det.name}' has a scratch area; results_to defaults to '{results_to}'",
                 "staging.results_to",
                 "set results_to explicitly (resubmissions must use the same one)",
             )

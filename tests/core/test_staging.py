@@ -21,6 +21,7 @@ def staged_harness(tmp_path: Path, monkeypatch, method: str = "_template") -> Ha
     path = tmp_path / "machines.yaml"
     d = yaml.safe_load(path.read_text())
     d["testbox"]["paths"] |= {"scratch": "$SCRATCH", "data": str(tmp_path / "data")}
+    d["testbox"]["staging"] = {"results_to": "home"}  # the default (data, as paths.data is set) has its own test
     path.write_text(yaml.safe_dump(d))
     return h
 
@@ -73,6 +74,23 @@ def test_results_to_data(tmp_path, monkeypatch):
     h.clear_mock_log()
     in_job(monkeypatch, tmp_path, 9)
     assert run(wd) == 0 and h.mock_calls() == []  # restored from data: nothing to do
+
+
+@pytest.mark.parametrize("data, chosen", [(True, "data"), (False, "home")])
+def test_default_results_folder_is_data_when_the_machine_has_one(tmp_path, monkeypatch, data, chosen):
+    h = staged_harness(tmp_path, monkeypatch)
+    path = tmp_path / "machines.yaml"
+    d = yaml.safe_load(path.read_text())
+    del d["testbox"]["staging"]
+    if not data:
+        d["testbox"]["paths"]["data"] = None
+    path.write_text(yaml.safe_dump(d))
+    wd = h.build(h.write_job({"staging.need_mb": 1, "staging.archive_to": "none"}))
+    in_job(monkeypatch, tmp_path, 8)
+    assert run(wd) == 0
+    results = tmp_path / "data" / wd.relative_to((tmp_path / "home").resolve())
+    assert (results / "state.json").is_file() == (chosen == "data")
+    assert (results if chosen == "data" else wd).joinpath(".mdjobs-owner.json").is_file() == (chosen == "data")
 
 
 def test_space_test_fails_before_anything_runs(tmp_path, monkeypatch):

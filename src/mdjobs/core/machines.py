@@ -91,7 +91,7 @@ class Engines(_M):
 
 
 class MachineStaging(_M):
-    results_to: str | None = None
+    results_to: str | None = None  # None = data if the machine has paths.data, else home
 
 
 class Analysis(_M):
@@ -111,6 +111,10 @@ class Machine(_M):
     staging: MachineStaging = MachineStaging()
     maxh: float | None = None
     analysis: Analysis = Analysis()
+
+    def results_to(self, job_choice: str | None) -> str:
+        """Where a staged job keeps its results: the job's choice, the machine's, then data if there is one, else home."""
+        return job_choice or self.staging.results_to or ("data" if self.paths.data else "home")
 
     def capabilities(self) -> set[str]:
         caps: set[str] = set()

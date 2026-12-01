@@ -122,7 +122,7 @@ class Staging:
             )
         root = Path(scratch)
         self.run_dir = root if root.name == self.job_id else root / f"mdjobs-{job.name}-{self.job_id}"
-        self.results = self._folder(job.staging.results_to or machine.staging.results_to or "home", "results_to")
+        self.results = self._folder(machine.results_to(job.staging.results_to), "results_to")
         archive = job.staging.archive_to or "same"
         if archive == "none":
             self.archive = None

@@ -47,11 +47,18 @@ Given instead of `opes:`. It replaces only the PLUMED input; stages, files and r
 - `cvs`: `distance` (atoms or centres of mass), `coordination`, `torsion`, `rmsd` (a reference PDB, copied into
   `inputs/`), `gyration`, `alpharmsd`.
 - Atoms: `{group: NDX_NAME}`, or one of `residue`, `residues`, `resname` with `atoms: [names]`. `validate` prints them.
-- `bias`: one `opes` (`opes_explore` or `opes_metad`; `barrier_kj`, `pace` and `args` have no default), any number of
-  `walls` and `restraints` (`at`, `kappa` in PLUMED units: nm, rad, kJ/mol).
-- COLVAR columns: every CV, `opes.bias rct zed neff nker`, then `wallN.bias`, `restraintN.bias`.
+- `bias`: at most one of `opes` (`opes_explore` or `opes_metad`; `barrier_kj`, `pace`, `args`) or `metad` (well-tempered:
+  `args`, `sigma`, `height_kj`, `pace`, `biasfactor`; hills in HILLS), none of these values with a default; any number of
+  `walls`, `restraints` and `moving` restraints (`arg`, `schedule: [{step, at, kappa}, ...]`). PLUMED units: nm, rad,
+  kJ/mol. A bias of only moving restraints is steered MD. `mdjobs analyse opes colvar` is for OPES runs; it adds the
+  wall and restraint biases to the weights and refuses moving restraints.
+- COLVAR columns: every CV, `opes.bias rct zed neff nker` or `metad.bias`, then `wallN.bias`, `restraintN.bias`,
+  `movingN.bias` and `movingN.<cv>_work`.
 - Without an `alpharmsd` CV the variant probe only checks that PLUMED accepts the input.
-- Not yet: well-tempered metadynamics, moving restraints, path CVs, funnel.
+- Not yet: path CVs, funnel. After a killed (not stopped) job, HILLS may not match the checkpoint: hills
+  are counted twice, or (after a periodic staging copy) missing. The job warns and prints the last HILLS time; trimming is
+  by hand.
+- Check on real PLUMED before using `movingN.<cv>_work`: it may restart from zero at each resume.
 
 ## Defaults and provenance
 | field | default | provenance: literature (DOI) / user decision (date) / legacy script / agent proposal — unconfirmed |
@@ -110,6 +117,9 @@ Given instead of `opes:`. It replaces only the PLUMED input; stages, files and r
 | `plumed.cvs.mm` | null | agent proposal — unconfirmed (PLUMED's own default is used) |
 | `plumed.cvs.rmsd_type` | `OPTIMAL` | agent proposal — unconfirmed |
 | `plumed.cvs.r0_nm` | 0.08 | legacy script (alpharmsd) |
+| `plumed.bias.opes` | null | user decision 2026-12-01 (one of opes, metad, or only moving restraints) |
+| `plumed.bias.metad` | null | user decision 2026-12-01 (well-tempered metadynamics) |
+| `plumed.bias.moving` | `[]` | user decision 2026-12-01 (moving restraints) |
 | `plumed.bias.opes.sigma` | null | legacy script (null = SIGMA=ADAPTIVE) |
 | `plumed.bias.opes.sigma_min` | null | agent proposal — unconfirmed (no minimum: the legacy 0.1 suits only helicity) |
 | `plumed.bias.opes.state_stride` | 5000 | legacy script |

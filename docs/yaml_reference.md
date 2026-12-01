@@ -112,7 +112,7 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | `gamd.ensemble` | `nvt` or `npt` | `"nvt"` | agent proposal — unconfirmed (set after an NPT box blow-up in a first real run) |
 | `gamd.start` | path or null | `null` | legacy script |
 
-## method: opes (version 1.0)
+## method: opes (version 1.1)
 
 | key | type | default | provenance |
 |---|---|---|---|
@@ -215,7 +215,7 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | `plumed.cvs.residues` | text | required |  |
 | `plumed.cvs.r0_nm` | number | `0.08` | legacy script (alpharmsd) |
 | `plumed.bias` | block | required |  |
-| `plumed.bias.opes` | block | required |  |
+| `plumed.bias.opes` | block or null | `null` | user decision 2026-12-01 (one of opes, metad, or only moving restraints) |
 | `plumed.bias.opes.type` | `opes_explore` or `opes_metad` | required |  |
 | `plumed.bias.opes.args` | list of text | required |  |
 | `plumed.bias.opes.barrier_kj` | number | required |  |
@@ -223,6 +223,12 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | `plumed.bias.opes.sigma` | list of number or null | `null` | legacy script (null = SIGMA=ADAPTIVE) |
 | `plumed.bias.opes.sigma_min` | list of number or null | `null` | agent proposal — unconfirmed (no minimum: the legacy 0.1 suits only helicity) |
 | `plumed.bias.opes.state_stride` | integer | `5000` | legacy script |
+| `plumed.bias.metad` | block or null | `null` | user decision 2026-12-01 (well-tempered metadynamics) |
+| `plumed.bias.metad.args` | list of text | required |  |
+| `plumed.bias.metad.sigma` | list of number | required |  |
+| `plumed.bias.metad.height_kj` | number | required |  |
+| `plumed.bias.metad.pace` | integer | required |  |
+| `plumed.bias.metad.biasfactor` | number | required |  |
 | `plumed.bias.walls` | list of block | `[]` | user decision 2026-12-01 (walls and restraints) |
 | `plumed.bias.walls.type` | `upper` or `lower` | required |  |
 | `plumed.bias.walls.arg` | text | required |  |
@@ -233,6 +239,12 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | `plumed.bias.restraints.arg` | text | required |  |
 | `plumed.bias.restraints.at` | number | required |  |
 | `plumed.bias.restraints.kappa` | number | required |  |
+| `plumed.bias.moving` | list of block | `[]` | user decision 2026-12-01 (moving restraints) |
+| `plumed.bias.moving.arg` | text | required |  |
+| `plumed.bias.moving.schedule` | list of block | required |  |
+| `plumed.bias.moving.schedule.step` | integer | required |  |
+| `plumed.bias.moving.schedule.at` | number | required |  |
+| `plumed.bias.moving.schedule.kappa` | number | required |  |
 | `plumed.print` | block | see below |  |
 | `plumed.print.stride` | integer | `500` | legacy script |
 | `engine` | block | see below |  |

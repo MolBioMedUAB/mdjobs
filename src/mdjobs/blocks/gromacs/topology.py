@@ -91,15 +91,16 @@ def ndx_groups(path: str | Path) -> list[str]:
         raise ConfigError(f"{path}: not a readable index file ({e})") from e
 
 
-def ndx_atoms(path: str | Path) -> dict[str, list[int]]:
-    """{group name: atom numbers} of an index file."""
-    groups: dict[str, list[int]] = {}
+def ndx_atoms(path: str | Path) -> dict[str, list[int] | None]:
+    """{group name: atom numbers} of an index file; None for a name that heads more than one group."""
+    groups: dict[str, list[int] | None] = {}
     current: list[int] | None = None
     try:
         for raw in Path(path).read_text().splitlines():
             line = raw.split(";")[0].strip()
             if line.startswith("["):
-                current = groups.setdefault(line[1:-1].strip(), [])
+                name, current = line[1:-1].strip(), []
+                groups[name] = None if name in groups else current
             elif line:
                 if current is None:
                     raise ValueError("atom numbers before the first [ group ]")

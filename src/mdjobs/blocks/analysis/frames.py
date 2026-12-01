@@ -64,9 +64,7 @@ def select(
             if value - tol <= cv <= value + tol and t - previous >= min_sep_ps and count < nper:
                 out.append(Frame(target, int(t), cv))
                 count, previous = count + 1, t
-    best_t, best = 0.0, 0.0
-    for t, cv in rows:
-        if on_stride(t) and cv > best:
-            best, best_t = cv, t
+    # the first frame on the stride wins until a larger one comes: a torsion can be negative throughout
+    best_t, best = max(((t, cv) for t, cv in rows if on_stride(t)), key=lambda row: row[1], default=(0.0, 0.0))
     out.append(Frame("max", int(best_t), best))
     return out

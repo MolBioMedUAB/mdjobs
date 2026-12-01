@@ -148,6 +148,10 @@ def run_plumed(path, step, dt, fresh):
             header = "#! FIELDS time " + " ".join(args) + "\n"
             first = " 0.000 " + " ".join("0.5" for _ in args) + "\n" if fresh else ""
             write(target, header + first + row)
+    if "metad: METAD " in plumed:
+        if restart:
+            read("HILLS")
+        write("HILLS", f"mock hills up to step {step}\n")
     if "OPES_METAD" in plumed:
         write("State.data", f"mock opes state at step {step}\n")
         write("Kernels.data", f"mock kernels up to step {step}\n")

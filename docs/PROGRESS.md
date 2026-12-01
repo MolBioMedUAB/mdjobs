@@ -308,4 +308,6 @@ look repartitioned and for a conversion with no metal residue found. Not reviewe
   overnight deviations marked decided; `submit.sbatch` rendered from a Jinja2 template.
 - `docs/DESIGN_array_stage.md`: proposal for SLURM job arrays, waiting for approval.
 - General `plumed:` block, part 1 (distance, coordination, torsion, rmsd, gyration, alpharmsd; OPES explore/metad, walls,
-  restraints). Mock engine only. Still to do: well-tempered metadynamics and moving restraints, then path CVs and funnel.
+  restraints). Mock engine only. Part 2 (well-tempered
+  metadynamics, moving restraints) added the same day. Still to do: path CVs and funnel.
+- 2026-12-01: the user approved the `core/` changes of M4, M5 and this day (CLAUDE.md rule 7).

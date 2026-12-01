@@ -8,6 +8,7 @@ import shlex
 from pathlib import Path
 
 from mdjobs.blocks.gromacs.stages import (
+    HILLS_RECORD,
     GromacsRun,
     PlumedProtocol,
     equilibrated_source,
@@ -104,6 +105,19 @@ def rmsd_references(job) -> dict[str, Path]:
     return {cv.name: cv.reference for cv in job.plumed.cvs if cv.type == "rmsd"} if job.plumed else {}
 
 
+NO_ALPHARMSD = "HA1 none"  # plumed_variant.txt of a job without alpharmsd: no naming was tested
+
+
+def candidates(job) -> tuple[str, ...]:
+    return VARIANTS if uses_alpharmsd(job) else (NO_ALPHARMSD,)
+
+
+def state_files(job) -> tuple[str, ...]:
+    if job.plumed is None or job.plumed.bias.opes:
+        return ("State.data",)
+    return ("HILLS",) if job.plumed.bias.metad else ()
+
+
 def general_writer(job):
     run = gromacs_run(job)
 
@@ -159,9 +173,10 @@ def build_stages(job) -> list[Stage]:
     protocol = PlumedProtocol(
         writer=general_writer(job) if job.plumed else plumed_writer(job),
         # without an alpharmsd there is no naming variant to find: the probe only checks that PLUMED takes the input
-        candidates=VARIANTS if uses_alpharmsd(job) else VARIANTS[:1],
+        candidates=candidates(job),
         unbiased_files=("unbiased_colvar.dat", "unbiased_windows.dat"),
-        production_files=("COLVAR", "Kernels.data", "State.data", "windows.dat"),
+        production_files=("COLVAR", "Kernels.data", "State.data", "HILLS", HILLS_RECORD, "windows.dat"),
+        state_files=state_files(job),
         structure_files=(helix_alpharmsd.MOLINFO_FILE,) if uses_alpharmsd(job) else (),
     )
     if job.start.mode == "from_state":

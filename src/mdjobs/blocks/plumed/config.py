@@ -11,7 +11,7 @@ from pydantic import BeforeValidator, Field, field_validator, model_validator
 from ...core.config import JobModel, JobPath
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
-_RESERVED = re.compile(r"(opes|wall\d+|restraint\d+|time)")  # labels the writer uses itself
+_RESERVED = re.compile(r"(opes|metad|wall\d+|restraint\d+|moving\d+|time)")  # labels the writer uses itself
 
 
 def parse_range(text: str) -> tuple[int, int]:
@@ -62,7 +62,9 @@ class _Cv(JobModel):
     @classmethod
     def _label(cls, v: str) -> str:
         if not _NAME.fullmatch(v) or _RESERVED.fullmatch(v):
-            raise ValueError(f"'{v}' is not a usable CV name (letters, digits, _; not opes, wallN, restraintN, time)")
+            raise ValueError(
+                f"'{v}' is not a usable CV name (letters, digits, _; not opes, metad, wallN, restraintN, movingN, time)"
+            )
         return v
 
 
@@ -150,10 +152,60 @@ class Restraint(JobModel):
     kappa: float = Field(gt=0)
 
 
+class MetadBias(JobModel):
+    """Well-tempered metadynamics; the hills are kept in HILLS."""
+
+    args: list[str] = Field(min_length=1)
+    sigma: list[float]  # one per CV
+    height_kj: float = Field(gt=0)
+    pace: int = Field(gt=0)
+    biasfactor: float = Field(gt=1)
+
+    @model_validator(mode="after")
+    def _per_cv(self) -> "MetadBias":
+        if len(self.sigma) != len(self.args) or any(v <= 0 for v in self.sigma):
+            raise ValueError(f"sigma needs one positive value per biased CV ({len(self.args)})")
+        return self
+
+
+class MovingStep(JobModel):
+    step: int = Field(ge=0)  # MD step at which the restraint is at `at` with `kappa`
+    at: float
+    kappa: float = Field(ge=0)
+
+
+class MovingRestraint(JobModel):
+    """A restraint whose centre and strength are interpolated between the points of a schedule (steered MD)."""
+
+    arg: str
+    schedule: list[MovingStep] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def _increasing(self) -> "MovingRestraint":
+        steps = [p.step for p in self.schedule]
+        if any(b <= a for a, b in zip(steps, steps[1:], strict=False)):
+            raise ValueError(f"the schedule steps must increase: {steps}")
+        return self
+
+
 class Bias(JobModel):
-    opes: OpesBias
+    opes: OpesBias | None = None
+    metad: MetadBias | None = None
     walls: list[Wall] = []
     restraints: list[Restraint] = []
+    moving: list[MovingRestraint] = []
+
+    @model_validator(mode="after")
+    def _driving(self) -> "Bias":
+        if self.opes and self.metad:
+            raise ValueError("give opes or metad, not both")
+        if not (self.opes or self.metad or self.moving):
+            raise ValueError("the bias needs opes, metad or a moving restraint")
+        return self
+
+    @property
+    def adaptive(self) -> "OpesBias | MetadBias | None":
+        return self.opes or self.metad
 
 
 class PrintSpec(JobModel):
@@ -173,10 +225,11 @@ class PlumedBlock(JobModel):
         centres = {f"{cv.name}_{side}" for cv in self.cvs if cv.type == "distance" for side in "ab"}
         if taken := sorted(centres & set(names)):
             raise ValueError(f"CV name(s) {taken} are used for the centres of mass of a distance CV; rename them")
-        used =list(self.bias.opes.args) + [w.arg for w in self.bias.walls] + [r.arg for r in self.bias.restraints]
+        biased = list(self.bias.adaptive.args) if self.bias.adaptive else []
+        used = biased + [x.arg for x in (*self.bias.walls, *self.bias.restraints, *self.bias.moving)]
         unknown = sorted(set(used) - set(names))
         if unknown:
             raise ValueError(f"the bias names unknown CV(s) {unknown}; defined: {names}")
-        if len(set(self.bias.opes.args)) != len(self.bias.opes.args):
-            raise ValueError("bias.opes.args names a CV twice")
+        if len(set(biased)) != len(biased):
+            raise ValueError("the biased args name a CV twice")
         return self

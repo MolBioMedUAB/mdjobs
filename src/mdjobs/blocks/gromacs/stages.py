@@ -21,6 +21,7 @@ from pathlib import Path
 
 from ...core import log
 from ...core.errors import ConfigError, ExitCode
+from ...core.identity import sha256_file
 from ...core.stages import (
     CheckpointedStage,
     Decision,
@@ -48,6 +49,7 @@ PRODUCTION_TARGET_NEW = ".prod_target_ps.new"  # the length of an extended tpr w
 EXTENDED_TPR = "prod_extended.tpr"
 VARIANT_FILE = "plumed_variant.txt"
 PLUMED_FILE = "plumed.dat"
+HILLS_RECORD = ".hills_checkpoint"  # HILLS and the checkpoint as the last cleanly stopped job left them
 PROBE_DIR = "ptest"
 SMOKE_LENGTHS = Lengths(
     em1_steps=100, em2_steps=100, heat_ps=2, dens_ps=2, ca_ps=2, equil_ns=0.02, unbiased_ns=0.02, prod_ns=0.02
@@ -310,7 +312,7 @@ def variant_probe(run: GromacsRun, writer: PlumedWriter, candidates: Sequence[st
         gly, arg = candidate.split()
         directory = ctx.path(PROBE_DIR)
         directory.mkdir(exist_ok=True)
-        for name in ("COLVAR", "Kernels.data", "State.data"):  # written by an earlier probe
+        for name in ("COLVAR", "Kernels.data", "State.data", "HILLS"):  # written by an earlier probe
             (directory / name).unlink(missing_ok=True)
         writer(ctx, PROBE_DIR, gly, arg, False, "probe")
         shutil.copyfile(ctx.path(tpr), directory / "ptest.tpr")
@@ -374,6 +376,22 @@ def grompp_stage(
     )
 
 
+def _fingerprint(ctx: StageContext, names: Sequence[str]) -> str:
+    return "".join(f"{sha256_file(ctx.path(n))} {n}\n" for n in names if ctx.exists(n))
+
+
+def check_hills(ctx: StageContext, name: str) -> None:
+    """mdjobs cannot read a checkpoint, so it only knows that HILLS matches it after a job that stopped cleanly."""
+    record = ctx.path(HILLS_RECORD)
+    if record.is_file() and record.read_text() == _fingerprint(ctx, ["HILLS", f"{name}.cpt"]):
+        return
+    times = [x.split()[0] for x in ctx.path("HILLS").read_text().splitlines() if x.strip() and not x.startswith("#")]
+    log.warn(
+        f"HILLS may not match {name}.cpt (the last job did not stop cleanly): hills after the checkpoint are counted twice, "
+        f"or some are missing. Last HILLS time: {times[-1] if times else 'none'}; compare with `gmx check -f {name}.cpt`."
+    )
+
+
 @dataclass
 class PlumedRun(CheckpointedStage):
     """A checkpointed mdrun with PLUMED and a wall-time budget (the unbiased monitor run; production is a subclass)."""
@@ -396,9 +414,17 @@ class PlumedRun(CheckpointedStage):
         if problem:
             return problem
         started = time.time()
+        metad = "HILLS" in self.resume_files
+        checkpoint = [f"{self.name}.cpt"]
+        if metad and self.resuming(ctx):
+            check_hills(ctx, self.name)
+        before = _fingerprint(ctx, checkpoint) if metad else ""
         result = super().run(ctx)
         if result.status in (Status.INTERRUPTED, Status.WALLTIME):
             discard_cut_off(ctx, self.name, started)
+            # a stopped engine that wrote a new checkpoint left HILLS in step with it
+            if metad and ctx.exists("HILLS") and _fingerprint(ctx, checkpoint) != before:
+                atomic_write_text(ctx.path(HILLS_RECORD), _fingerprint(ctx, ["HILLS", *checkpoint]))
         elif result.status is Status.DONE:
             report(ctx, self.run_info, f"{self.name}.gro")
         return result
@@ -532,13 +558,15 @@ class ProductionRun(PlumedRun):
         return super().run(ctx)
 
 
-def production_run(run: GromacsRun, extra_files: Sequence[str]) -> ProductionRun:
+def production_run(
+    run: GromacsRun, extra_files: Sequence[str], state_files: Sequence[str] = ("State.data",)
+) -> ProductionRun:
     fresh = _engine_files("prod") + list(extra_files)
     return ProductionRun(
         name="prod",
         build_call=_plumed_call(run, "prod", fresh),
         marker=Marker(PRODUCTION_DONE),
-        resume_files=["prod.cpt", "State.data", VARIANT_FILE],
+        resume_files=["prod.cpt", *state_files, VARIANT_FILE],
         outputs=["prod.gro", "prod.cpt"],
         inputs=["prod.tpr", PLUMED_FILE],
         run_info=run,
@@ -605,6 +633,7 @@ class PlumedProtocol:
     candidates: tuple[str, ...]
     unbiased_files: tuple[str, ...] = ()  # files the unbiased monitor run appends to
     production_files: tuple[str, ...] = ()
+    state_files: tuple[str, ...] = ("State.data",)  # what the bias needs, besides prod.cpt, to continue production
     structure_files: tuple[str, ...] = ()  # written next to plumed.dat
 
 
@@ -621,7 +650,7 @@ def plumed_stages(
             plumed_input(protocol.writer, monitor, "monitor", protocol.structure_files),
             monitor,
         ]
-    production = production_run(run, protocol.production_files)
+    production = production_run(run, protocol.production_files, protocol.state_files)
     stages.append(grompp_stage(run, "prod", source, production, record_production_length(run)))
     if not unbiased:
         stages.append(variant_probe(run, protocol.writer, protocol.candidates, "prod.tpr"))

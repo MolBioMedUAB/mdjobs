@@ -8,7 +8,13 @@ import shutil
 from pathlib import Path
 
 from mdjobs.blocks.gromacs import mdp
-from mdjobs.blocks.gromacs.stages import PRODUCTION_DONE, PRODUCTION_TARGET, PRODUCTION_TARGET_NEW, VARIANT_FILE
+from mdjobs.blocks.gromacs.stages import (
+    HILLS_RECORD,
+    PRODUCTION_DONE,
+    PRODUCTION_TARGET,
+    PRODUCTION_TARGET_NEW,
+    VARIANT_FILE,
+)
 from mdjobs.blocks.gromacs.topology import (
     Gro,
     ca_residues,
@@ -28,7 +34,7 @@ from mdjobs.core.plugin import Issue, MethodPlugin, OutputSpec, Progress, error,
 from mdjobs.core.proc import PHASE_ENV, PHASE_RUN
 
 from .config import OpesMethodConfig, parse_range
-from .stages import VARIANTS, build_stages, helix_ranges, rmsd_references
+from .stages import NO_ALPHARMSD, VARIANTS, build_stages, helix_ranges, rmsd_references, uses_alpharmsd
 
 PREPARATION = ("em1", "em2", "heat", "density", "calpha", "equil")
 
@@ -108,6 +114,15 @@ def _identity_inputs(job) -> dict[str, tuple[Path, str]]:
     return out
 
 
+def _input_key(name: str) -> str:
+    """The YAML key behind an entry of _identity_inputs."""
+    if name.startswith("start_"):
+        return "start.from_dir"
+    if name.startswith("ref_"):
+        return f"plumed.cvs.{name[4:]}.reference"
+    return f"system.{name}"
+
+
 def _counting_file(job, source: Path, copy: str) -> Path:
     """Inside `mdjobs run` the job's own copy counts, so a job does not depend on other folders once built (CLAUDE.md §3.2);
     validate and build read the source, so that a changed source refuses a rebuild."""
@@ -122,7 +137,7 @@ class OpesPlugin(MethodPlugin):
     name = "opes"
     engines = {"gromacs_plumed"}
     config_model = OpesMethodConfig
-    version = "1.0"
+    version = "1.1"  # 1.1: barrier_kj default 100, the general plumed block
 
     # ------------------------------------------------------------------------------------------ validate
     def validate(self, job, machine) -> list[Issue]:
@@ -134,13 +149,13 @@ class OpesPlugin(MethodPlugin):
                 issues.append(error("file-missing", f"{path} does not exist", key))
         for name, (source, _) in _identity_inputs(job).items():
             if name.startswith("ref_") and not source.is_file():
-                issues.append(error("file-missing", f"{source} does not exist", f"plumed.cvs.{name[4:]}.reference"))
+                issues.append(error("file-missing", f"{source} does not exist", _input_key(name)))
             if source.resolve().is_relative_to(job.workdir.resolve()):
                 issues.append(
                     error(
                         "input-in-workdir",
                         f"{source} lies inside the job directory",
-                        "start.from_dir" if name.startswith("start_") else f"system.{name}",
+                        _input_key(name),
                         "keep the job's inputs outside its workdir",
                     )
                 )
@@ -150,6 +165,9 @@ class OpesPlugin(MethodPlugin):
         taken = {p.name for _, p in files} | {f"{stage}.mdp" for stage in (*PREPARATION, "unbiased", "prod")}
         if len({p.name for p in references}) < len(references) or taken & {p.name for p in references}:
             issues.append(error("input-names", "the reference files need names of their own", "plumed.cvs"))
+        if odd := sorted(p.name for p in references if re.search(r"[\s{}#]", p.name)):
+            message = f"PLUMED cannot read a reference file name with spaces, braces or #: {', '.join(odd)}"
+            issues.append(error("reference-name", message, "plumed.cvs"))
         if system.top.is_file() and (included := local_includes(system.top)):
             issues.append(
                 error(
@@ -228,9 +246,12 @@ class OpesPlugin(MethodPlugin):
         try:
             gro = read_gro(job.system.gro)
             n_protein = _protein_atoms(job, gro)
-            groups = ndx_atoms(job.system.ndx) if job.system.ndx.is_file() else {}
         except ConfigError as e:
             return [error("structure", str(e), "system.gro")]
+        try:
+            groups = ndx_atoms(job.system.ndx) if job.system.ndx.is_file() else {}
+        except ConfigError as e:
+            return [error("ndx", str(e), "system.ndx")]
         try:
             result = general.build(
                 general.System(gro.atoms, n_protein, groups),
@@ -262,8 +283,21 @@ class OpesPlugin(MethodPlugin):
         if gro.is_file() and not gro_complete(gro):
             issues.append(error("source-gro", f"{gro} is incomplete or not a .gro file", "start.from_dir"))
         variant = source / VARIANT_FILE
-        if variant.is_file() and " ".join(variant.read_text().split()) not in VARIANTS:
-            issues.append(error("source-variant", f"{variant} is not '<HA1|HA2> <helix[.lessthan]>'", "start.from_dir"))
+        if variant.is_file():
+            found = " ".join(variant.read_text().split())
+            if found == NO_ALPHARMSD and uses_alpharmsd(job):
+                issues.append(
+                    error(
+                        "source-variant",
+                        f"{variant}: the source had no alpharmsd CV, so its PLUMED naming was never tested",
+                        "start.from_dir",
+                        "use start.mode: full, or a source that ran with an alpharmsd CV",
+                    )
+                )
+            elif found not in (*VARIANTS, *(() if uses_alpharmsd(job) else (NO_ALPHARMSD,))):
+                issues.append(
+                    error("source-variant", f"{variant} is not '<HA1|HA2> <helix[.lessthan]>'", "start.from_dir")
+                )
         if job.start.mdp_from == "source":
             try:
                 _source_prod_mdp(job)
@@ -310,7 +344,10 @@ class OpesPlugin(MethodPlugin):
         }
         if job.plumed:
             # CVs and biases (they set the COLVAR columns and the ensemble), not how often things are written
-            block = job.plumed.model_dump(mode="json", exclude={"print": True, "bias": {"opes": {"state_stride"}}})
+            block = job.plumed.model_dump(
+                mode="json",
+                exclude={"print": True, "bias": {"opes": {"state_stride", "pace", "sigma_min"}, "metad": {"pace"}}},
+            )
             for cv in block["cvs"]:
                 cv.pop("reference", None)  # its content is hashed above
             fields["plumed"] = block
@@ -341,6 +378,8 @@ class OpesPlugin(MethodPlugin):
                 "*.dat",
                 "*.data",
                 "COLVAR",
+                "HILLS",
+                HILLS_RECORD,
                 "molinfo_helix.pdb",
                 VARIANT_FILE,
                 "state.json",

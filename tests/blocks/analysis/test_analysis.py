@@ -247,3 +247,26 @@ def test_help_and_print_are_never_detached(monkeypatch):
     monkeypatch.delenv("MDJOBS_DETACHED", raising=False)
     for flag in ("--help", "--print"):
         assert runtime.prepare(["image", flag], ["analyse", "cpptraj"]) == ["image", flag]
+
+
+def test_opes_weights_include_walls_and_refuse_moving_restraints(tmp_path, capsys):
+    def colvar(name: str, extra: str) -> str:
+        path = tmp_path / name
+        rows = [f"{1000.0 * i} {i % 10} 0.0 0.0 {5.0 if i % 10 > 6 else 0.0}" for i in range(200)]
+        path.write_text(f"#! FIELDS time d opes.bias opes.rct {extra}\n" + "\n".join(rows) + "\n")
+        return str(path)
+
+    args = ["--barrier", "40", "--bins", "0:10:1"]
+    opes_weights.main([colvar("walls", "wall1.bias"), *args])
+    with_wall = capsys.readouterr().out
+    opes_weights.main([colvar("plain", "other"), *args])
+    without = capsys.readouterr().out
+    assert "static bias columns wall1.bias" in with_wall and "static bias" not in without
+    assert with_wall.split("CV bin")[1] != without.split("CV bin")[1]
+    with pytest.raises(SystemExit, match="moving restraint"):
+        opes_weights.main([colvar("moving", "moving1.bias"), *args])
+
+
+def test_the_max_frame_of_a_negative_cv():
+    rows = [(20.0 * i, -2.5 + (1.0 if i == 3 else 0.0)) for i in range(10)]
+    assert frames.select(rows, [], stride_ps=20)[-1].line() == "max 60 -1.500"

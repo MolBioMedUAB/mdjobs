@@ -55,6 +55,29 @@ def restraint(label: str, arg: str, at: float, kappa: float) -> str:
     return f"{label}: RESTRAINT ARG={arg} AT={float(at)} KAPPA={float(kappa)}"
 
 
+def metad(
+    args: Sequence[str],
+    *,
+    sigma: Sequence[float],
+    height: float,
+    pace: int,
+    biasfactor: float,
+    temperature: float,
+) -> str:
+    """Well-tempered METAD, labelled `metad`; the hills go to HILLS (read back after a RESTART line)."""
+    widths = ",".join(str(float(v)) for v in sigma)
+    return (
+        f"metad: METAD ARG={','.join(args)} SIGMA={widths} HEIGHT={float(height)} PACE={pace} "
+        f"BIASFACTOR={float(biasfactor)} TEMP={float(temperature)} FILE=HILLS"
+    )
+
+
+def moving_restraint(label: str, arg: str, schedule: Sequence[tuple[int, float, float]]) -> str:
+    """MOVINGRESTRAINT through the (step, at, kappa) points."""
+    points = " ".join(f"STEP{i}={s} AT{i}={float(a)} KAPPA{i}={float(k)}" for i, (s, a, k) in enumerate(schedule))
+    return f"{label}: MOVINGRESTRAINT ARG={arg} {points}"
+
+
 def print_line(stride: int, args: Sequence[str], file: str) -> str:
     return f"PRINT STRIDE={stride} ARG={','.join(args)} FILE={file}"
 

@@ -26,6 +26,10 @@ def edited(h: Harness, change, name: str = "j1", prepare=None):
     return path
 
 
+METAD = {"args": ["d_ends"], "sigma": [0.05], "height_kj": 1.2, "pace": 500, "biasfactor": 10}
+SCHEDULE = [{"step": 0, "at": 1.0, "kappa": 0}, {"step": 1000, "at": 2.0, "kappa": 500}]
+
+
 def errors(h: Harness, change, **kw) -> str:
     path = edited(h, change, **kw)
     try:
@@ -109,6 +113,9 @@ def test_a_wall_time_stop_resumes_with_the_saved_state(h, monkeypatch):
         (lambda r: r["plumed"]["cvs"][2]["atoms"].__setitem__(0, {"residue": 2}), "must be one atom"),
         (lambda r: r["plumed"]["cvs"].append({"name": "f", "type": "rmsd", "reference": "no.pdb"}), "does not exist"),
         (lambda r: r["plumed"]["bias"]["opes"].pop("barrier_kj"), "barrier_kj"),
+        (lambda r: r["plumed"]["bias"].update(metad=METAD), "not both"),
+        (lambda r: r["plumed"].update(bias={"walls": []}), "needs opes, metad or a moving restraint"),
+        (lambda r: r["plumed"]["bias"].update(moving=[{"arg": "rg", "schedule": SCHEDULE[::-1]}]), "must increase"),
     ],
 )
 def test_validate_refuses(h, change, expected):
@@ -140,3 +147,107 @@ def test_from_state(h):
     wd = h.build(edited(h, change))
     assert h.run(wd) == 0
     assert (wd / "COLVAR").is_file() and "OPES_METAD ARG=d_ends" in (wd / "plumed.dat").read_text()
+
+
+@pytest.mark.parametrize(
+    "bias, state, line",
+    [
+        (
+            {"metad": METAD},
+            "HILLS",
+            "metad: METAD ARG=d_ends SIGMA=0.05 HEIGHT=1.2 PACE=500 BIASFACTOR=10.0 TEMP=310.0 FILE=HILLS",
+        ),
+        (
+            {"moving": [{"arg": "d_ends", "schedule": SCHEDULE}]},
+            None,
+            "moving1: MOVINGRESTRAINT ARG=d_ends STEP0=0 AT0=1.0 KAPPA0=0.0 STEP1=1000 AT1=2.0 KAPPA1=500.0",
+        ),
+    ],
+)
+def test_metad_and_moving_restraint_stop_and_resume(h, monkeypatch, bias, state, line):
+    def change(raw):
+        raw["plumed"]["bias"] = bias
+        raw["stages"]["unbiased_ns"] = 0
+
+    wd = h.build(edited(h, change))
+    monkeypatch.setenv("MOCK_WALLTIME_UNITS", "1000")
+    assert h.run(wd) == 4
+    assert state is None or (wd / state).is_file()
+    assert not (wd / "State.data").exists()
+    monkeypatch.delenv("MOCK_WALLTIME_UNITS")
+    assert h.run(wd) == 0
+    text = (wd / "plumed.dat").read_text()
+    assert text.startswith("RESTART\n") and line in text.splitlines()
+    assert not (wd / ".replaced").exists(), "the second job continued instead of starting production again"
+
+
+def test_a_source_without_alpharmsd_cannot_start_an_alpharmsd_job(h):
+    def change(raw):
+        raw["start"] = {"mode": "from_state", "from_dir": "source_run", "prefix": "unbiased"}
+        raw["stages"] = {}
+
+    def never_tested(d):
+        (d / "source_run" / "plumed_variant.txt").write_text("HA1 none\n")
+
+    assert "never tested" in errors(h, change, prepare=never_tested)
+
+
+def test_pace_is_not_identity(h):
+    wd = h.build(h.write_job())
+    assert h.run(wd) == 0
+    path = h.tmp / "j1" / EXAMPLE
+    raw = yaml.safe_load(path.read_text())
+    raw["plumed"]["bias"]["opes"]["pace"] = 1000
+    path.write_text(yaml.safe_dump(raw, sort_keys=False))
+    h.build(path)
+
+
+def test_a_duplicated_index_group_is_refused_when_a_cv_selects_it(h):
+    def twice(d):
+        with open(d / "example.ndx", "a") as fh:
+            fh.write("[ LIG ]\n1 2\n[ LIG ]\n3\n")
+
+    assert errors(h, lambda r: None, prepare=twice) == ""
+    use = lambda r: r["plumed"]["cvs"][0].update(a={"group": "LIG"})  # noqa: E731
+    assert "more than one group 'LIG'" in errors(h, use, name="j2", prepare=twice)
+
+
+@pytest.mark.parametrize("name", ["open state.pdb", "ref{1}.pdb"])
+def test_reference_names_plumed_cannot_read(h, name):
+    change = lambda r: r["plumed"]["cvs"].append({"name": "f", "type": "rmsd", "reference": name})  # noqa: E731
+    assert "reference-name" in errors(h, change, prepare=lambda d: (d / name).write_text("END\n"))
+
+
+def test_validate_names_the_key_of_a_reference_inside_the_job_directory(h):
+    path = edited(h, lambda r: r["plumed"]["cvs"].append({"name": "f", "type": "rmsd", "reference": "ref.pdb"}))
+    raw = yaml.safe_load(path.read_text())
+    wd = h.load(path).job.workdir
+    wd.mkdir(parents=True)
+    (wd / "ref.pdb").write_text("END\n")
+    raw["plumed"]["cvs"][-1]["reference"] = str(wd / "ref.pdb")
+    path.write_text(yaml.safe_dump(raw, sort_keys=False))
+    keys = [i for i in jobdir.core_issues(h.load(path)) if i.code == "input-in-workdir"]
+    assert keys and "plumed.cvs.f.reference" in str(keys[0])
+
+
+def test_metad_resume_warns_only_when_hills_may_not_match_the_checkpoint(h, monkeypatch, capsys):
+    def change(raw):
+        raw["plumed"]["bias"] = {"metad": METAD}
+        raw["stages"]["unbiased_ns"] = 0
+
+    def stopped(name):
+        wd = h.build(edited(h, change, name=name))
+        monkeypatch.setenv("MOCK_WALLTIME_UNITS", "1000")
+        assert h.run(wd) == 4
+        monkeypatch.delenv("MOCK_WALLTIME_UNITS")
+        capsys.readouterr()
+        return wd
+
+    assert h.run(stopped("clean")) == 0
+    assert "HILLS may not match" not in capsys.readouterr().out
+    wd = stopped("killed")
+    with open(wd / "HILLS", "a") as fh:
+        fh.write("99999.0 1.0\n")  # hills deposited after the checkpoint, as after a killed job
+    assert h.run(wd) == 0
+    out = capsys.readouterr().out
+    assert "HILLS may not match prod.cpt" in out and "Last HILLS time: 99999.0" in out

@@ -5,6 +5,7 @@ surface. `mdjobs analyse opes colvar`."""
 from __future__ import annotations
 
 import argparse
+import re
 
 import numpy as np
 
@@ -50,7 +51,15 @@ def main(argv=None, prog="analyse_colvar.py") -> None:
     kT = 0.0083144626 * a.temperature
     gamma = a.barrier / kT
     print(f"{a.colvar}: {len(t)} frames, {t[0]:.1f}-{t[-1]:.1f} ns, CV={cvn}, kT={kT:.3f}, gamma={gamma:.1f}")
-    lw = (bias - rct) / kT
+    moving = [n for n in names if re.fullmatch(r"moving\d+\.bias", n)]
+    if moving:
+        raise SystemExit(
+            f"{a.colvar} has a moving restraint ({', '.join(moving)}): a time-dependent bias cannot be reweighted this way"
+        )
+    static = [n for n in names if re.fullmatch(r"(wall|restraint)\d+\.bias", n)]
+    lw = (bias - rct + d[m0][:, [col[n] for n in static]].sum(axis=1)) / kT if static else (bias - rct) / kT
+    if static:
+        print(f"weights include the static bias columns {', '.join(static)}")
 
     def ess(x):
         w = np.exp(x - x.max())

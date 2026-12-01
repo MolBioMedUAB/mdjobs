@@ -36,15 +36,24 @@ Exit codes of `mdjobs run`: 0 finished, 1 error, 2 configuration refused, 3 stab
 (resubmit to continue).
 
 Rules: `build` never overwrites a run of another identity (use `--force`, which moves the old run to `.replaced/`), inputs you
-edit by hand in `inputs/` are used as they are (with a warning), and nothing is deleted.
+edit by hand in `inputs/` are used as they are (with a warning), and old runs and results are moved aside rather than deleted.
 
 ## Documentation
 
+Using the package:
+
+- [User guide](docs/user_guide.md) — job files, commands, job directory, resuming, SLURM and staging, known limits
+- [machines.yaml](docs/machines.md) — describing your machines
+- [Methods](docs/methods.md) — what `cmd`, `gamd` and `opes` run, check and accept
+- [Analysis and conversion](docs/analysis.md)
+- [YAML reference](docs/yaml_reference.md) — every key and default (generated)
+
+Changing it:
+
+- [Architecture](docs/architecture.md) and [Adding a method](docs/ADDING_A_METHOD.md)
 - `CLAUDE.md` — design and rules
-- `docs/yaml_reference.md` — every key of every method
 - `docs/LEGACY_SPEC.md`, `docs/DEVIATIONS.md` — behaviour of the legacy pipelines and every difference
-- `docs/ADDING_A_METHOD.md` — how to add a method
-- `docs/PROGRESS.md` — what was built, and what is untested
+- `docs/PROGRESS.md` — development log
 
 ## Tests
 

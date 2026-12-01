@@ -1,7 +1,11 @@
 # Adding a method to mdjobs
 
-This is the procedure behind the `/new-method` Claude Code skill. A method is a plugin folder `src/mdjobs/methods/<name>/`
-(CLAUDE.md §3). It is built from existing blocks, it passes the conformance suite, and the core is not edited.
+This is the procedure for the planned `/new-method` Claude Code skill (not created yet). A method is a plugin folder
+`src/mdjobs/methods/<name>/` (CLAUDE.md §3). It is built from existing blocks, it passes the conformance suite, and the core is
+not edited. How the code is organised today: [architecture](architecture.md).
+
+Note: the `prepare:` key used below (and its `from_state`) is part of the design but does not exist in the code. Today `opes`
+has its own `start:` block, and the Amber and GROMACS preparation chains are reused as Python blocks.
 
 ## 1. Method card (`src/mdjobs/methods/<name>/METHOD.md`), written and approved BEFORE any code
 

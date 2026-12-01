@@ -302,6 +302,18 @@ def convert_check_topology(ctx: typer.Context) -> None:
     check_topology.main(list(ctx.args), prog="mdjobs convert check-topology")
 
 
+@dev_app.command("yaml-reference")
+def yaml_reference(
+    output: Path = typer.Option(None, "--output", help="File to write (default: <repo>/docs/yaml_reference.md)"),
+) -> None:
+    """Regenerate the YAML key reference from the job models and method cards."""
+    from .yaml_reference import render
+
+    target = output or machines.REPO_ROOT / "docs" / "yaml_reference.md"
+    target.write_text(render())
+    typer.echo(f"wrote {target}")
+
+
 def _add_method_analyses() -> None:
     """`mdjobs analyse <method> ...` from every method that provides subcommands (MethodPlugin.cli)."""
     for plugin in registry.all_plugins():

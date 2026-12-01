@@ -287,6 +287,27 @@ def test_a_directory_whose_results_are_elsewhere_is_not_started_again(tmp_path, 
     with pytest.raises(ConfigError, match="results_to: home"):
         run(wd)
     assert h.mock_calls() == []
+    in_job(monkeypatch, tmp_path, 10)
+    assert run(wd, allow_config_change=True) == 0  # the new, empty folder: the job starts over there
+    results = tmp_path / "data" / wd.relative_to((tmp_path / "home").resolve())
+    assert "min" in h.mock_calls() and json.loads((wd / "state.json").read_text())["results_dir"] == str(results)
+
+
+def test_a_run_in_place_does_not_repeat_results_that_are_elsewhere(tmp_path, monkeypatch):
+    h = staged_harness(tmp_path, monkeypatch)
+    wd = h.build(h.write_job({"staging.need_mb": 1, "staging.results_to": "data", "staging.archive_to": "none"}))
+    in_job(monkeypatch, tmp_path, 8)
+    assert run(wd) == 0
+    before = (wd / "state.json").read_text()
+    monkeypatch.delenv("SLURM_JOB_ID")  # `mdjobs run` by hand
+    h.clear_mock_log()
+    with pytest.raises(ConfigError, match="not staged"):
+        run(wd)
+    assert h.mock_calls() == [] and (wd / "state.json").read_text() == before
+    assert run(wd, allow_config_change=True) == 0 and "min" in h.mock_calls()
+    assert "results_dir" not in json.loads((wd / "state.json").read_text())
+    h.clear_mock_log()
+    assert run(wd) == 0 and h.mock_calls() == []  # asked once only
 
 
 def test_data_folders_of_jobs_outside_home_do_not_collide(tmp_path, monkeypatch):
@@ -298,6 +319,8 @@ def test_data_folders_of_jobs_outside_home_do_not_collide(tmp_path, monkeypatch)
     data = tmp_path / "data"
     outside = (tmp_path / "elsewhere" / "md" / "rep1").resolve()
     job.workdir = outside
+    assert job._folder("data", "results_to") == data / "_outside_home" / Path(*outside.parts[1:])
+    job.workdir = (tmp_path / "home").resolve() / Path(*outside.parts[1:])  # the same path, but under home
     assert job._folder("data", "results_to") == data / Path(*outside.parts[1:])
     job.workdir = (data / "md" / "rep1").resolve()
     assert job._folder("data", "results_to") == job.workdir  # already in the data area

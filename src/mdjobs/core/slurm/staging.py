@@ -40,6 +40,7 @@ STATE_FILE = "state.json"
 NEVER = ("inputs/", "logs/", ".replaced/", "dryrun/", ".mdjobs", ".build-")  # not staged in either direction
 OWNER_FILE = ".mdjobs-owner.json"  # in a results folder that is not the job directory
 COPY_FAILED = ".mdjobs-copy-failed"  # in the job directory
+OUTSIDE_HOME = "_outside_home"  # under paths.data: job directories that are not under paths.home
 DEFAULT_NEED_MB = 1000
 DEFAULT_SYNC_S = 1800
 SETTLE_S = 2.0  # before a missing file counts as removed (an engine may be renaming its checkpoint)
@@ -149,7 +150,8 @@ class Staging:
             try:
                 relative = self.workdir.relative_to(home.resolve())
             except ValueError:
-                relative = Path(*self.workdir.parts[1:])  # the whole path: replicas are often all called rep1
+                # the whole path (replicas are often all called rep1), apart from the folders of jobs under home
+                relative = Path(OUTSIDE_HOME, *self.workdir.parts[1:])
             return Path(data) / relative
         path = Path(expand(choice))
         if not path.is_absolute():
@@ -229,7 +231,7 @@ class Staging:
         if not allow_config_change:
             raise ConfigError(
                 f"{message} and start from the beginning. Set `staging.results_to: {setting}` and build again, or run "
-                "with --allow-config-change if you mean to use the new folder."
+                "with --allow-config-change if you mean to use the new folder (that also accepts a changed identity)."
             )
         log.warn(message)
 
@@ -447,6 +449,34 @@ def resubmit(rj: ResolvedJob) -> None:
         log.error(f"auto_resubmit failed: {e}")
 
 
+def results_are_here(rj: ResolvedJob, allow_config_change: bool) -> None:
+    """A run in place after a staged one whose results are elsewhere would start from the beginning."""
+    state_path = rj.workdir / STATE_FILE
+    previous = StateHandle(state_path).data.get("results_dir")
+    if not previous or Path(previous).resolve() == rj.workdir:
+        return
+    message = (
+        f"the earlier results of this job are in {previous}, but this run is not staged (no SLURM job id or no "
+        f"paths.scratch) and works in {rj.workdir}"
+    )
+    if not allow_config_change:
+        raise ConfigError(
+            f"{message}, where it would start from the beginning. Submit it as a staged job, or copy those results "
+            "into the job directory and run with --allow-config-change (that also accepts a changed identity)."
+        )
+    lock = RunLock(rj.workdir / RUN_LOCK)
+    if not lock.acquire():
+        return  # another job works here: the runner says so and nothing is changed
+    try:
+        log.warn(f"{message}; carrying on in the job directory because of --allow-config-change")
+        state = StateHandle(state_path)
+        for key in ("results_dir", "staged_progress"):  # from now on the results are in the job directory
+            state.data.pop(key, None)
+        state.save()
+    finally:
+        lock.release()
+
+
 def execute(
     workdir: str | Path,
     *,
@@ -460,6 +490,8 @@ def execute(
     if wanted(rj) and not smoke:
         code = Staging(rj).run(allow_config_change=allow_config_change, hooks=hooks, install_signals=install_signals)
     else:
+        if not smoke:
+            results_are_here(rj, allow_config_change)
         code = Runner(
             rj.workdir,
             smoke=smoke,

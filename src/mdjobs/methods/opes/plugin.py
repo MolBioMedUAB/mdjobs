@@ -314,12 +314,12 @@ class OpesPlugin(MethodPlugin):
         lengths = _lengths(job)
         if job.start.mode == "full":
             stages = list(PREPARATION) + (["unbiased"] if job.stages.unbiased_ns > 0 else []) + ["prod"]
-            mdp.render_all(mdp.TEMPLATES, inputs, lengths, stages)
+            mdp.render_all(mdp.templates_for(job.system.type), inputs, lengths, stages)
         else:
             if job.start.mdp_from == "source":
                 (inputs / "prod.mdp").write_text(_source_prod_mdp(job))
             else:
-                mdp.render_all(mdp.TEMPLATES, inputs, lengths, ["prod"])
+                mdp.render_all(mdp.templates_for(job.system.type), inputs, lengths, ["prod"])
             (inputs / "start").mkdir(exist_ok=True)
             for name in _start_files(job):
                 shutil.copyfile(job.start.from_dir / name, inputs / "start" / name)
@@ -362,6 +362,9 @@ class OpesPlugin(MethodPlugin):
                 "monitor_ranges": o.monitor_ranges,
                 "monitor_windows": o.monitor_windows or "",
             }
+        if job.system.type != "solution":
+            # added only for membrane, so existing solution runs keep their identity (a change of pressure coupling refuses a rerun)
+            fields["system_type"] = job.system.type
         return {"fields": fields, "files": []}
 
     def outputs(self, job) -> OutputSpec:

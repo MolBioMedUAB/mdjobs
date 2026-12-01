@@ -313,3 +313,4 @@ look repartitioned and for a conversion with no metal residue found. Not reviewe
 - 2026-12-01: the user approved the `core/` changes of M4, M5 and this day (CLAUDE.md rule 7).
 - 2026-12-01: the user accepted DEVIATIONS rows 64-67 as decided.
 - 2026-12-01: package documentation written from the code (docs/user_guide, machines, methods, analysis, architecture).
+- 2026-12-01: OPES membrane systems: `system.type: membrane` (semi-isotropic density, calpha, equil; DEVIATIONS 68). The user confirmed the values; not run on a real membrane system. Solution is unchanged.

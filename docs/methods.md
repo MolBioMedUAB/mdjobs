@@ -133,6 +133,7 @@ production segment. Each segment's boost log is `NAME.gamd.log`. **Reweight only
 
 | key | meaning |
 |---|---|
+| `system.type` | `solution` (default) or `membrane`: membrane uses semi-isotropic pressure coupling in density, calpha and equil (DEVIATIONS 68) |
 | `system.top` | self-contained topology (no `#include` of files next to it) |
 | `system.gro` | start structure |
 | `system.ndx` | index file with at least the groups `System` and `Solute` |

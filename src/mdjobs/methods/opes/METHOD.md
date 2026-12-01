@@ -63,6 +63,7 @@ Given instead of `opes:`. It replaces only the PLUMED input; stages, files and r
 ## Defaults and provenance
 | field | default | provenance: literature (DOI) / user decision (date) / legacy script / agent proposal — unconfirmed |
 |---|---|---|
+| `system.type` | `solution` | legacy script; `membrane` = semi-isotropic NPT stages (DEVIATIONS 68, user decision 2026-12-01) |
 | `system.protein_atoms` | `auto` | legacy script (atoms before FE1) |
 | `system.protein_end_resname` | `FE1` | user decision (2026, DEVIATIONS 7: configurable, legacy value as default) |
 | `system.allowed_grompp_warnings` | `[net_charge]` | legacy script (ALLOW_NETCHARGE=1, the MCPB net charge) |

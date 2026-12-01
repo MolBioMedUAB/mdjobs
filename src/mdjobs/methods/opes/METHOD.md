@@ -64,7 +64,7 @@ See `examples/opes_full_2d.yaml` (every field with its default) and `examples/op
 | `prod.seed` | `auto` | user decision (2026, CLAUDE.md §12: replica*100000+1) |
 | `prod.maxh` | `machine` | legacy script (MAXH; 23.3 h when the machine gives none) |
 | `opes.cv2` | null | legacy script |
-| `opes.barrier_kj` | 50 | agent proposal — unconfirmed (the legacy driver; its setup script used 100) |
+| `opes.barrier_kj` | 100 | user decision 2026-12-01 (legacy setup script; the legacy driver defaulted to 50, DEVIATIONS 63) |
 | `opes.pace` | 500 | legacy script |
 | `opes.sigma_min` | 0.1 | legacy script |
 | `opes.r0_nm` | 0.08 | legacy script |

@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 from helpers import Harness
 
 from mdjobs.core import jobdir, registry
@@ -85,6 +86,16 @@ def test_unbiased_run_can_be_skipped(h):
     assert not (wd / "inputs" / "unbiased.mdp").exists() and not (wd / "unbiased.gro").exists()
     grompp_prod = next(a for a in mock_argv(h) if a[0] == "grompp" and a[a.index("-o") + 1] == "prod.tpr")
     assert grompp_prod[grompp_prod.index("-c") + 1] == "equil.gro"
+
+
+def test_default_barrier(h):
+    path = h.write_job()
+    raw = yaml.safe_load(path.read_text())
+    del raw["opes"]["barrier_kj"]
+    path.write_text(yaml.safe_dump(raw))
+    wd = h.build(path)
+    assert h.run(wd) == 0
+    assert "BARRIER=100.0 " in (wd / "plumed.dat").read_text()
 
 
 # ----------------------------------------------------------------------------------------------------------- from_state

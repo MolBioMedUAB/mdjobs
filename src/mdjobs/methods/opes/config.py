@@ -50,7 +50,7 @@ class CvRange(JobModel):
 class OpesBlock(JobModel):
     cv1: CvRange = CvRange(residues="172-198")
     cv2: CvRange | None = None  # a second biased helicity CV = 2D OPES
-    barrier_kj: float = Field(50.0, gt=0)  # the legacy setup script used 100
+    barrier_kj: float = Field(100.0, gt=0)  # the legacy setup script; the legacy driver's own default was 50
     pace: int = Field(500, gt=0)
     sigma_min: float = Field(0.1, gt=0)
     r0_nm: float = Field(0.08, gt=0)

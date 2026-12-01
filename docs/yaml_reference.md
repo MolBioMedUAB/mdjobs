@@ -148,7 +148,7 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | `opes.cv1.residues` | text | required |  |
 | `opes.cv2` | block or null | `null` | legacy script |
 | `opes.cv2.residues` | text | required |  |
-| `opes.barrier_kj` | number | `50.0` | agent proposal — unconfirmed (the legacy driver; its setup script used 100) |
+| `opes.barrier_kj` | number | `100.0` | user decision 2026-12-01 (legacy setup script; the legacy driver defaulted to 50, DEVIATIONS 63) |
 | `opes.pace` | integer | `500` | legacy script |
 | `opes.sigma_min` | number | `0.1` | legacy script |
 | `opes.r0_nm` | number | `0.08` | legacy script |

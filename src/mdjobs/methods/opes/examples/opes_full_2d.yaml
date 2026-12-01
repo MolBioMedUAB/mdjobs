@@ -1,5 +1,5 @@
 # 2D OPES-explore on the helicity of two stretches, from the energy minimisation to production (one job = one replica).
-# Every value shown is the legacy default except the CV ranges and barrier, which fit the placeholder system here.
+# Every value shown is the default except the CV ranges (they fit the placeholder system here) and results_to.
 # The system files are tiny placeholders: point system.top / gro / ndx at your model.
 schema: 1
 name: example_opes_full_2d_rep1

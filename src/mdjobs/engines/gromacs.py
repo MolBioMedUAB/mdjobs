@@ -145,7 +145,7 @@ class GromacsAdapter(EngineAdapter):
     def call(self, op: str, params: dict[str, Any], ctx) -> EngineCall:
         """Operations: version; grompp (label, mdp, conf, top, ndx, tpr, log, [ref], [cpt]); mdrun (label, name, [plumed],
         [checkpoint], [maxh], [cpi], [gpu_flags], [plumed_threads]); probe (label, log) in ptest/; convert-tpr (label, tpr,
-        extend_ps, out, log)."""
+        extend_ps, out, log); analysis only: extract-tpr (tpr, ndx, out, log), trjconv (tpr, trajectory, time_ps, out, log)."""
         gmx = self.command()
         label = str(params.get("label", op))
         if op == "version":
@@ -183,6 +183,23 @@ class GromacsAdapter(EngineAdapter):
         if op == "convert-tpr":
             argv = gmx + ["convert-tpr", "-s", str(params["tpr"]), "-extend", _number(params["extend_ps"])]
             argv += ["-o", str(params["out"])]
+            return EngineCall(argv=argv, stdout=str(params["log"]), label=label)
+        if op == "extract-tpr":  # analysis: a .tpr of the index group given on stdin
+            argv = gmx + ["convert-tpr", "-s", str(params["tpr"]), "-n", str(params["ndx"]), "-o", str(params["out"])]
+            return EngineCall(argv=argv, stdout=str(params["log"]), label=label)
+        if op == "trjconv":  # analysis: one whole, centred frame; the groups (centre, output) are given on stdin
+            argv = gmx + ["trjconv", "-s", str(params["tpr"]), "-f", str(params["trajectory"])]
+            argv += [
+                "-dump",
+                str(params["time_ps"]),
+                "-pbc",
+                "mol",
+                "-center",
+                "-ur",
+                "compact",
+                "-o",
+                str(params["out"]),
+            ]
             return EngineCall(argv=argv, stdout=str(params["log"]), label=label)
         raise MdjobsError(f"gromacs adapter has no operation '{op}'")
 

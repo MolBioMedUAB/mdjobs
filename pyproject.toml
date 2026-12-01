@@ -32,3 +32,6 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E731", "UP007", "UP006", "UP035", "UP037", "UP045", "B904", "B008", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/mdjobs/blocks/analysis/reweight.py" = ["E741", "B905"]  # ported verbatim from the legacy script

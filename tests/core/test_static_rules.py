@@ -61,7 +61,7 @@ def test_runner_path_imports_only_stdlib_pydantic_yaml():
 def test_typer_is_confined_to_cli_and_plugin_type_hints():
     for p in py_files():
         rel = p.relative_to(SRC).as_posix()
-        if rel != "cli.py":
+        if rel != "cli.py" and not rel.endswith("/analysis.py"):  # analysis subcommands are typer apps (CLAUDE.md §3.1)
             assert "typer" not in imports(p), f"{rel} imports typer at runtime"
 
 

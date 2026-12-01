@@ -308,6 +308,11 @@ class OpesPlugin(MethodPlugin):
             inputs=["inputs/*", "job.resolved.yaml", "identity.json"],
         )
 
+    def cli(self):
+        from .analysis import app
+
+        return app
+
     # ------------------------------------------------------------------------------------------ progress
     def progress(self, workdir) -> Progress:
         """Stage plus nanoseconds of biased production (from the times in COLVAR)."""

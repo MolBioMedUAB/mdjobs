@@ -118,7 +118,7 @@ class AmberAdapter(EngineAdapter):
 
     def call(self, op: str, params: dict[str, Any], ctx) -> EngineCall:
         """op 'pmemd': label, device (cpu|gpu), i, o, p, c, r, inf, and optionally ref, x. Output goes to <label>.log.
-        op 'cpptraj': label, input (a cpptraj script), log."""
+        op 'cpptraj': label, input (a cpptraj script), log, and optionally parm (the -p topology)."""
         label = str(params["label"])
         if op == "pmemd":
             argv = self.command(params["device"]) + ["-O"]
@@ -130,7 +130,10 @@ class AmberAdapter(EngineAdapter):
             command = self.cpptraj_command()
             if command is None:
                 raise MdjobsError("cpptraj not found")
-            return EngineCall(argv=command + ["-i", str(params["input"])], stdout=str(params["log"]), label=label)
+            parm = ["-p", str(params["parm"])] if params.get("parm") else []
+            return EngineCall(
+                argv=command + parm + ["-i", str(params["input"])], stdout=str(params["log"]), label=label
+            )
         raise MdjobsError(f"amber adapter has no operation '{op}'")
 
     def parse_energies(self, path: str):

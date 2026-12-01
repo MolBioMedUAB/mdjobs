@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mock gmx for the test suite (stdlib only, deterministic): --version, grompp, mdrun (with -plumed) and convert-tpr.
+"""Mock gmx for the test suite (stdlib only, deterministic): --version, grompp, mdrun (with -plumed), convert-tpr, trjconv.
 
 A .tpr is JSON; mdrun writes NAME.cpt (not for minimisation), NAME.log/.xtc/.edr, and NAME.gro only when the last step is
 reached (as real mdrun does). With -plumed it writes the PRINT files, State.data and Kernels.data.
@@ -207,16 +207,28 @@ def final_gro(name, tpr, step):
     write(name + ".gro", "\n".join(lines) + "\n")
 
 
+def trjconv(f):
+    groups = sys.stdin.read().split()
+    read(f["-s"])
+    read(f["-f"])
+    write(f["-o"], f"REMARK mock frame at {f['-dump']} ps, groups {' '.join(groups)}\n")
+    return 0
+
+
 def convert_tpr(f):
     tpr = json.loads(read(f["-s"]))
-    tpr["nsteps"] += int(round(float(f["-extend"]) / tpr["dt"]))
+    if "-n" in f:  # extract an index group (analysis): the group name comes on stdin
+        read(f["-n"])
+        tpr["group"] = sys.stdin.read().split()
+    else:
+        tpr["nsteps"] += int(round(float(f["-extend"]) / tpr["dt"]))
     write(f["-o"], json.dumps(tpr, sort_keys=True) + "\n")
     return 0
 
 
 def main(argv):
-    if os.environ.get("MDJOBS_PHASE") != "run":
-        print("mock_gmx: called outside `mdjobs run` (MDJOBS_PHASE != run)", file=sys.stderr)
+    if os.environ.get("MDJOBS_PHASE") not in ("run", "analyse"):
+        print("mock_gmx: called outside `mdjobs run`/`analyse` (MDJOBS_PHASE)", file=sys.stderr)
         return 99
     if argv[:1] == ["--version"]:
         return version()
@@ -238,6 +250,8 @@ def main(argv):
         rc = mdrun(f, label)
     elif op == "convert-tpr":
         rc = convert_tpr(f)
+    elif op == "trjconv":
+        rc = trjconv(f)
     else:
         print(f"mock_gmx: unknown command {op}", file=sys.stderr)
         return 2

@@ -257,3 +257,16 @@ Also fixed: failed copies were ignored; SIGUSR1 outside the run killed the proce
 listing and could overwrite earlier retired copies; done markers could arrive before their data; `submit` and auto-resubmit
 read "squeue did not answer" as "nothing queued"; workdirs with spaces produced a broken batch script; ids recorded during a
 chain could be lost.
+
+## M5 — analysis subcommands (implemented overnight, 2026-12-01)
+
+| area | files |
+|---|---|
+| ports | `blocks/analysis/{reweight,opes_weights,blocks,frames,cpptraj,jobs,runtime}.py`; `methods/{gamd,opes}/analysis.py` |
+| CLI | `mdjobs analyse gamd reweight-prep|reweight-pmf`, `opes colvar|blocks|frames`, `cpptraj PRESET`; `--nice`, `--detach` |
+| tests | reweighting against every legacy golden case; COLVAR, block summary and frame selection byte for byte against the legacy scripts; cpptraj presets and frame extraction on mock jobs |
+
+- `--cv2` (2D half-versus-half surface) is new; its numbers have no legacy reference.
+- The ported files keep the legacy code (two ruff codes are ignored for `reweight.py`).
+- `core/proc.py` gained an `analyse` phase, stdin for gmx group choices and the detached start (DEVIATIONS 58).
+- Needs the `[analysis]` extra (numpy; matplotlib optional) on the machine that analyses.

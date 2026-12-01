@@ -36,3 +36,8 @@ class GamdPlugin(MethodPlugin):
 
     def progress(self, workdir) -> Progress:
         return amber.progress(self, workdir)
+
+    def cli(self):
+        from .analysis import app
+
+        return app

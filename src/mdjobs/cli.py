@@ -26,6 +26,7 @@ app = typer.Typer(
 dev_app = typer.Typer(no_args_is_help=True, help="Developer commands.")
 analyse_app = typer.Typer(no_args_is_help=True, help="Analysis subcommands provided by the methods.")
 app.add_typer(dev_app, name="dev")
+app.add_typer(analyse_app, name="analyse")
 
 MachineOpt = typer.Option(
     None, "--machine", help="Machine name (default: $MDJOBS_MACHINE, else detected from machines.yaml)."
@@ -280,6 +281,34 @@ def _mount_analysis() -> None:
 
 
 _mount_analysis()
+
+
+@analyse_app.command(
+    "cpptraj", context_settings={"allow_extra_args": True, "ignore_unknown_options": True}, add_help_option=False
+)
+@guarded
+def analyse_cpptraj(ctx: typer.Context) -> None:
+    """cpptraj presets: image, prot_rmsd, site_check, solution_check, strip_solvent (PRESET [JOBDIR])."""
+    from .blocks.analysis import jobs, runtime
+
+    args = runtime.prepare(list(ctx.args), ctx.command_path.split()[1:])
+    if args is not None:
+        jobs.cpptraj_main(args)
+
+
+def _add_method_analyses() -> None:
+    """`mdjobs analyse <method> ...` from every method that provides subcommands (MethodPlugin.cli)."""
+    for plugin in registry.all_plugins():
+        try:
+            sub = plugin.cli()
+        except Exception as e:  # a broken analysis must not break the other commands
+            log.warn(f"method {plugin.name}: no analyse subcommands ({type(e).__name__}: {e})")
+            continue
+        if sub is not None:
+            analyse_app.add_typer(sub, name=plugin.name)
+
+
+_add_method_analyses()
 
 if __name__ == "__main__":  # pragma: no cover
     app()

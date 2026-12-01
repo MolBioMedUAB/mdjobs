@@ -12,6 +12,7 @@ import os
 import shlex
 import signal
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ from .state import now_iso
 
 PHASE_ENV = "MDJOBS_PHASE"
 PHASE_RUN = "run"
+PHASE_ANALYSE = "analyse"  # `mdjobs analyse` may start analysis programs (gmx tools, cpptraj)
 
 _current: subprocess.Popen | None = None
 _current_lock = threading.RLock()  # reentrant: forward_signal runs inside a signal handler in the main thread
@@ -102,13 +104,15 @@ def run_command(
     watch: tuple[float, Callable[[subprocess.Popen], bool]] | None = None,
     timeout: float | None = None,
     stop_signal: Callable[[], int | None] | None = None,
+    stdin_text: str | None = None,
 ) -> ProcResult:
     """`stop_signal()` returns the signal of a pending stop request: a signal that arrived before the child was registered
-    (so forward_signal could not reach it) is delivered right after the start, once."""
-    if os.environ.get(PHASE_ENV) != PHASE_RUN:
+    (so forward_signal could not reach it) is delivered right after the start, once. `stdin_text` answers a program that
+    asks for input (gmx group selections)."""
+    if os.environ.get(PHASE_ENV) not in (PHASE_RUN, PHASE_ANALYSE):
         raise EngineCallOutsideRun(
-            f"refusing to start {shlex.join(call.argv[:3])} ...: external commands run only inside `mdjobs run` "
-            "(validate, build, submit and status never execute an engine)."
+            f"refusing to start {shlex.join(call.argv[:3])} ...: external commands run only inside `mdjobs run` and "
+            "`mdjobs analyse` (validate, build, submit and status never execute an engine)."
         )
     global _current
     rundir = Path(rundir)
@@ -135,8 +139,14 @@ def run_command(
             env=full_env,
             stdout=out_fh if out_fh else None,
             stderr=subprocess.STDOUT if out_fh else None,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
         )
+        if stdin_text is not None:
+            try:
+                proc.stdin.write(stdin_text.encode())
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass  # it ended without reading: its exit code tells why
         with _current_lock:
             _current = proc
         pending = stop_signal() if stop_signal else None
@@ -259,6 +269,21 @@ def run_scheduler(
     except subprocess.TimeoutExpired:
         return SchedulerResult(124, "", f"{argv[0]} did not answer within {timeout:g} s")
     return SchedulerResult(done.returncode, done.stdout, done.stderr)
+
+
+def spawn_self(args: Sequence[str], log_path: str | Path) -> int:
+    """Run `mdjobs <args>` in the background, detached from this terminal (legacy setsid nohup), output in log_path."""
+    env = dict(os.environ, MDJOBS_DETACHED="1")
+    with open(log_path, "ab") as fh:
+        child = subprocess.Popen(
+            [sys.executable, "-m", "mdjobs", *args],
+            stdout=fh,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+            env=env,
+        )
+    return child.pid
 
 
 def argv_str(argv: Sequence[str]) -> str:

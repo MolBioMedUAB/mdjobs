@@ -392,6 +392,12 @@ def check_hills(ctx: StageContext, name: str) -> None:
     )
 
 
+def record_hills(ctx: StageContext, name: str) -> None:
+    """HILLS and the checkpoint are in step now: remember them, so that a later resume or extension does not warn."""
+    if ctx.exists("HILLS"):
+        atomic_write_text(ctx.path(HILLS_RECORD), _fingerprint(ctx, ["HILLS", f"{name}.cpt"]))
+
+
 @dataclass
 class PlumedRun(CheckpointedStage):
     """A checkpointed mdrun with PLUMED and a wall-time budget (the unbiased monitor run; production is a subclass)."""
@@ -423,9 +429,11 @@ class PlumedRun(CheckpointedStage):
         if result.status in (Status.INTERRUPTED, Status.WALLTIME):
             discard_cut_off(ctx, self.name, started)
             # a stopped engine that wrote a new checkpoint left HILLS in step with it
-            if metad and ctx.exists("HILLS") and _fingerprint(ctx, checkpoint) != before:
-                atomic_write_text(ctx.path(HILLS_RECORD), _fingerprint(ctx, ["HILLS", *checkpoint]))
+            if metad and _fingerprint(ctx, checkpoint) != before:
+                record_hills(ctx, self.name)
         elif result.status is Status.DONE:
+            if metad:
+                record_hills(ctx, self.name)
             report(ctx, self.run_info, f"{self.name}.gro")
         return result
 
@@ -547,6 +555,8 @@ class ProductionRun(PlumedRun):
         elif self.complete(ctx):
             log.info("prod.gro is complete: production is finished")
             self.marker.set(ctx)
+            if "HILLS" in self.resume_files:
+                record_hills(ctx, self.name)  # the engine ended by itself; only the runner was killed
             report(ctx, self.run_info, "prod.gro")
             return StageResult.done()
         recorded, wanted = self.recorded_ps(ctx), production_ps(ctx, self.run_info)

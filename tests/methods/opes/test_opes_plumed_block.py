@@ -251,3 +251,23 @@ def test_metad_resume_warns_only_when_hills_may_not_match_the_checkpoint(h, monk
     assert h.run(wd) == 0
     out = capsys.readouterr().out
     assert "HILLS may not match prod.cpt" in out and "Last HILLS time: 99999.0" in out
+
+
+@pytest.mark.parametrize("runner_killed", [False, True])
+def test_extending_a_finished_metad_run_does_not_warn(h, capsys, runner_killed):
+    def change(raw, factor=1):
+        raw["plumed"]["bias"] = {"metad": METAD}
+        raw["stages"]["unbiased_ns"] = 0
+        raw["prod"]["ns"] *= factor
+
+    wd = h.build(edited(h, change, name="done"))
+    assert h.run(wd) == 0
+    if runner_killed:  # after the engine ended, before the runner recorded anything
+        (wd / ".prod_done").unlink()
+        (wd / ".hills_checkpoint").unlink()
+        assert h.run(wd) == 0
+    h.build(edited(h, lambda raw: change(raw, factor=2), name="done"))
+    capsys.readouterr()
+    assert h.run(wd) == 0
+    out = capsys.readouterr().out
+    assert "extending prod.tpr" in out and "HILLS may not match" not in out

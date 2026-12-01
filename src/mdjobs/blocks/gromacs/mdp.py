@@ -23,6 +23,8 @@ def templates_for(system_type: str) -> Path:
     if system_type == "membrane":
         return TEMPLATES / "membrane"
     raise ConfigError(f"system.type '{system_type}' is not one of {', '.join(SYSTEM_TYPES)}")
+
+
 STAGES = ("em1", "em2", "heat", "density", "calpha", "equil", "unbiased", "prod")
 
 
@@ -84,11 +86,14 @@ def render(stage: str, template: str, lengths: Lengths) -> str:
 
 
 def render_all(source: Path, outdir: Path, lengths: Lengths, stages=STAGES) -> list[str]:
-    """Render source/<stage>.mdp into outdir/<stage>.mdp for each stage."""
+    """Render source/<stage>.mdp into outdir/<stage>.mdp for each stage. A stage missing from `source` (the membrane folder
+    holds only the NPT stages) is taken from the solution templates."""
     outdir.mkdir(parents=True, exist_ok=True)
     written = []
     for stage in stages:
         template = source / f"{stage}.mdp"
+        if not template.is_file():
+            template = TEMPLATES / f"{stage}.mdp"
         if not template.is_file():
             raise ConfigError(f"mdp template {template} not found")
         (outdir / f"{stage}.mdp").write_text(render(stage, template.read_text(), lengths))

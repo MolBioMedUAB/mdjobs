@@ -27,7 +27,9 @@ dev_app = typer.Typer(no_args_is_help=True, help="Developer commands.")
 analyse_app = typer.Typer(no_args_is_help=True, help="Analysis subcommands provided by the methods.")
 app.add_typer(dev_app, name="dev")
 app.add_typer(analyse_app, name="analyse")
-convert_app = typer.Typer(no_args_is_help=True, help="Convert Amber systems to GROMACS (needs the convert extra: parmed, numpy, scipy).")
+convert_app = typer.Typer(
+    no_args_is_help=True, help="Convert Amber systems to GROMACS (needs the convert extra: parmed, numpy, scipy)."
+)
 app.add_typer(convert_app, name="convert")
 
 MachineOpt = typer.Option(

@@ -1,4 +1,5 @@
 """The `_template` method plugin: a toy method on the mock engine. Copy it with `mdjobs dev new-method`."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -27,8 +28,13 @@ class ToyPlugin(MethodPlugin):
             issues.append(error("file-missing", f"input file {job.system.input} does not exist", "system.input"))
         # kind-begin: segmented
         if job.toy.seg_units > job.toy.prod_units:
-            issues.append(warn("seg-longer-than-prod", "seg_units is longer than prod_units; one segment of seg_units will run",
-                               "toy.seg_units"))
+            issues.append(
+                warn(
+                    "seg-longer-than-prod",
+                    "seg_units is longer than prod_units; one segment of seg_units will run",
+                    "toy.seg_units",
+                )
+            )
         # kind-end: segmented
         return issues
 
@@ -38,10 +44,13 @@ class ToyPlugin(MethodPlugin):
     def identity(self, job) -> dict:
         t = job.toy
         return {
-            "fields": {"replica": job.replica, "seed_label": t.seed_label, "steps_per_unit": t.steps_per_unit,
-                       "equil_steps": t.equil_steps,
-                       "seg_units": t.seg_units,   # kind:segmented
-                       },
+            "fields": {
+                "replica": job.replica,
+                "seed_label": t.seed_label,
+                "steps_per_unit": t.steps_per_unit,
+                "equil_steps": t.equil_steps,
+                "seg_units": t.seg_units,  # kind:segmented
+            },
             "files": [str(job.system.input)],
         }
 
@@ -55,8 +64,13 @@ class ToyPlugin(MethodPlugin):
 
     def build(self, job, workdir: Path) -> None:
         t = job.toy
-        tokens = {"METHOD": self.name, "VERSION": self.version, "SEED_LABEL": t.seed_label,
-                  "STEPS_PER_UNIT": t.steps_per_unit, "EQUIL_STEPS": t.equil_steps}
+        tokens = {
+            "METHOD": self.name,
+            "VERSION": self.version,
+            "SEED_LABEL": t.seed_label,
+            "STEPS_PER_UNIT": t.steps_per_unit,
+            "EQUIL_STEPS": t.equil_steps,
+        }
         out = workdir / "inputs"
         out.mkdir(parents=True, exist_ok=True)
         for tpl in sorted(TEMPLATES.glob("*.in")):

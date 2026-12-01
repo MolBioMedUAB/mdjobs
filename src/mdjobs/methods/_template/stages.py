@@ -3,6 +3,7 @@
 Order: min, equil (EngineStage) -> generate -> probe -> prod (SegmentedStage) -> gate (CheckStage) -> long (CheckpointedStage).
 Marker comments (`# kind-begin: X` / `# kind-end: X`) are consumed by `mdjobs dev new-method --kind`.
 """
+
 from __future__ import annotations
 
 import math
@@ -30,12 +31,20 @@ def seed(job, ordinal: int) -> int:
 
 def _engine_stage(job, name: str, template: str, steps: int, ordinal: int, restart_in: str | None) -> EngineStage:
     def build_call(ctx: StageContext):
-        params = {"label": name, "in": f"inputs/{template}.in", "restart_in": restart_in, "out": f"{name}.out",
-                  "steps": steps, "seed": seed(job, ordinal)}
+        params = {
+            "label": name,
+            "in": f"inputs/{template}.in",
+            "restart_in": restart_in,
+            "out": f"{name}.out",
+            "steps": steps,
+            "seed": seed(job, ordinal),
+        }
         return ctx.engine.call("run", params, ctx)
 
     ins = [f"inputs/{template}.in"] + ([restart_in] if restart_in else [])
-    return EngineStage(name=name, build_call=build_call, marker=Marker(f"{name}.done"), inputs=ins, outputs=[f"{name}.out"])
+    return EngineStage(
+        name=name, build_call=build_call, marker=Marker(f"{name}.done"), inputs=ins, outputs=[f"{name}.out"]
+    )
 
 
 # kind-begin: segmented
@@ -48,10 +57,12 @@ def prod_stage(job, total: float | None = None) -> SegmentedStage:
         return _engine_stage(job, f"prod_{k:03d}", "prod", round(size * t.steps_per_unit), 10 + k, prev)
 
     if total is not None:
-        length = lambda ctx: total                                         # noqa: E731
+        length = lambda ctx: total  # noqa: E731
     else:
-        length = lambda ctx: t.seg_units if ctx.smoke else t.prod_units    # noqa: E731  (smoke: one short segment)
+        length = lambda ctx: t.seg_units if ctx.smoke else t.prod_units  # noqa: E731  (smoke: one short segment)
     return SegmentedStage(name="prod", total=length, segment_size=t.seg_units, segment=segment)
+
+
 # kind-end: segmented
 
 
@@ -72,14 +83,20 @@ def gate_stage(job) -> CheckStage:
         need = t.gate_min_units - have
         if need <= t.gate_extend_units:
             target = have + math.ceil(need / t.seg_units) * t.seg_units
-            return Extend(f"only {have:g} of {t.gate_min_units:g} units; extending to {target:g}", [prod_stage(job, target)])
-        return Stop(f"only {have:g} of {t.gate_min_units:g} units and gate_extend_units={t.gate_extend_units:g} is not enough: "
-                    "raise toy.prod_units or toy.gate_extend_units")
+            return Extend(
+                f"only {have:g} of {t.gate_min_units:g} units; extending to {target:g}", [prod_stage(job, target)]
+            )
+        return Stop(
+            f"only {have:g} of {t.gate_min_units:g} units and gate_extend_units={t.gate_extend_units:g} is not enough: "
+            "raise toy.prod_units or toy.gate_extend_units"
+        )
 
     def fingerprint(ctx: StageContext) -> str:
         return f"{t.gate_enabled}|{t.gate_min_units}|{t.gate_extend_units}|{_finished_units(job, ctx)}|{ctx.smoke}"
 
     return CheckStage(name="gate", check=check, fingerprint=fingerprint)
+
+
 # kind-end: check
 
 
@@ -91,6 +108,8 @@ def generate_stage(job) -> GenerateStage:
         ctx.path("generated.in").write_text(f"# generated from equil.out\n{src}")
 
     return GenerateStage(name="generate", generate=generate, inputs=["equil.out"], outputs=["generated.in"])
+
+
 # kind-end: generate
 
 
@@ -99,9 +118,13 @@ def probe_stage(job) -> ProbeStage:
     def try_candidate(ctx: StageContext, cand: str) -> bool:
         out = f"probe_{cand}.out"
         res = ctx.run(ctx.engine.call("probe", {"label": f"probe_{cand}", "variant": cand, "out": out}, ctx))
-        return res.ok and ctx.path(out).exists() and ctx.path(out).stat().st_size > 0   # like a non-empty COLVAR
+        return res.ok and ctx.path(out).exists() and ctx.path(out).stat().st_size > 0  # like a non-empty COLVAR
 
-    return ProbeStage(name="probe", candidates=list(job.toy.probe_candidates), try_candidate=try_candidate, result_file="variant.txt")
+    return ProbeStage(
+        name="probe", candidates=list(job.toy.probe_candidates), try_candidate=try_candidate, result_file="variant.txt"
+    )
+
+
 # kind-end: probe
 
 
@@ -111,12 +134,28 @@ def long_stage(job) -> CheckpointedStage:
 
     def build_call(ctx: StageContext, resuming: bool):
         units = min(t.long_units, 1) if ctx.smoke else t.long_units
-        params = {"label": "long", "in": "inputs/long.in", "out": "long.out", "ckpt": "long.ckpt",
-                  "total": round(units * t.steps_per_unit), "seed": seed(job, 99), "maxh": ctx.maxh_left(), "resume": resuming}
+        params = {
+            "label": "long",
+            "in": "inputs/long.in",
+            "out": "long.out",
+            "ckpt": "long.ckpt",
+            "total": round(units * t.steps_per_unit),
+            "seed": seed(job, 99),
+            "maxh": ctx.maxh_left(),
+            "resume": resuming,
+        }
         return ctx.engine.call("ckrun", params, ctx)
 
-    return CheckpointedStage(name="long", build_call=build_call, marker=Marker("long.done"), resume_files=["long.ckpt"],
-                             inputs=["inputs/long.in"], outputs=["long.out"])
+    return CheckpointedStage(
+        name="long",
+        build_call=build_call,
+        marker=Marker("long.done"),
+        resume_files=["long.ckpt"],
+        inputs=["inputs/long.in"],
+        outputs=["long.out"],
+    )
+
+
 # kind-end: checkpointed
 
 

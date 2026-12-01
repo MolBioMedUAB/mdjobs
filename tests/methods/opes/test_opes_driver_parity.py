@@ -188,7 +188,15 @@ def write_port_job(directory: Path, c: dict) -> Path:
     return path
 
 
-SKIPPED = ("commands.log", "state.json", "identity.json", "job.yaml", "job.resolved.yaml", "gmx_version.txt", "submit.sbatch")
+SKIPPED = (
+    "commands.log",
+    "state.json",
+    "identity.json",
+    "job.yaml",
+    "job.resolved.yaml",
+    "gmx_version.txt",
+    "submit.sbatch",
+)
 
 
 def results(run: Path) -> dict[str, bytes]:

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: opes-membrane-full-2d
+expected_outcome: |
+  A job folder with job.yaml (schema 1, method opes, replica 1, system.type membrane, start.mode full, a 2D bias with cv1
+  residues 2-7 and cv2 residues 8-13, barrier_kj 100, prod.ns 200), copies of the system files, and a tar.gz of the folder.
+  The summary says that the semi-isotropic membrane stages have not run on a real engine.
+context:
+  scaffold_script: place-files.sh

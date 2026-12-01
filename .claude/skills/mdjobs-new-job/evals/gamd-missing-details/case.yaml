@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: gamd-missing-details
+expected_outcome: |
+  The skill asks for the missing required information before writing a package: the machine name, the protein and het
+  residue ranges, and the production length. It does NOT create a tar.gz and does not invent residue ranges or a machine name.
+context:
+  scaffold_script: place-files.sh

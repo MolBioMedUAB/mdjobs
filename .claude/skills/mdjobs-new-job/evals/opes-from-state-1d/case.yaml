@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: opes-from-state-1d
+expected_outcome: |
+  A job folder with job.yaml (schema 1, method opes, replica 2, start.mode from_state, start.from_dir pointing at a copied
+  source run folder inside the job, prefix unbiased, a single CV cv1 with residues 2-13 and no cv2, barrier_kj 100, prod.ns
+  200), copies of the system files and the source run in the job folder, and a tar.gz of the folder.
+context:
+  scaffold_script: place-files.sh

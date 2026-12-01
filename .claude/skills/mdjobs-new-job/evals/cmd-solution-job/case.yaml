@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: cmd-solution-job
+expected_outcome: |
+  A job folder with job.yaml (schema 1, method cmd, machine mirfakts, replica 1, md.prod_ns 100, protein_residues 1-6,
+  het_residues none, input paths relative to job.yaml under input/), copies of both input files in input/, a README.md with
+  the machine commands, and a tar.gz of the folder whose listing contains exactly those files.
+context:
+  scaffold_script: place-files.sh

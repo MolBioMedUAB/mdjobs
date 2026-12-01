@@ -154,7 +154,8 @@ def test_cpptraj_presets_use_the_job_masks(tmp_path, monkeypatch):
     wd = cmd_job(tmp_path, monkeypatch)
     r = runner.invoke(app, ["analyse", "cpptraj", "image", str(wd), "--print"])
     assert r.exit_code == 0, r.output
-    assert "trajin 07_Prod_*.nc\nautoimage anchor :1-6@CA\n" in r.output and not (wd / "image.nc").exists()
+    assert "trajin 07_Prod_*.nc\ntrajin 08_Long_*.nc\nautoimage anchor :1-6@CA\n" in r.output
+    assert not (wd / "image.nc").exists()
     for preset in ("image", "prot_rmsd", "strip_solvent", "solution_check"):
         r = runner.invoke(app, ["analyse", "cpptraj", preset, str(wd)])
         assert r.exit_code == 0, (preset, r.output)

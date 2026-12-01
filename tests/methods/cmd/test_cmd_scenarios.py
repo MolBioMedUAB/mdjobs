@@ -13,7 +13,7 @@ def h(tmp_path, monkeypatch):
 
 
 def test_full_flow_stops_after_the_gate(h):
-    wd = h.build(h.write_job())
+    wd = h.build(h.write_job({"long.enabled": False}))  # the legacy gamd_pipeline with GAMD=0
     assert h.run(wd) == 0
     assert h.mock_calls()[-1] == "07_Prod_002"
     assert not (wd / "inputs" / "09_GaMD_Equil.in").exists()

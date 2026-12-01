@@ -77,6 +77,7 @@ class PmemdRun:
     smoke_sed: list = field(default_factory=lambda: list(SMOKE_SED))
     before: Callable[[StageContext], None] | None = None
     after: Callable[[StageContext], str | None] | None = None  # runs after the checks; returns an error message or None
+    prmtop: Path | None = None  # another topology than the job's (08_Long: HMR)
 
     # ------------------------------------------------------------------ call
     def _device(self) -> str:
@@ -93,7 +94,7 @@ class PmemdRun:
             "device": self._device(),
             "i": f"{name}.mdin",
             "o": f"{name}.out",
-            "p": str(self.chain.prmtop),
+            "p": str(self.prmtop or self.chain.prmtop),
             "c": start,
             "r": f"{name}.rst7",
             "ref": start
@@ -157,7 +158,7 @@ class PmemdRun:
             if problem:
                 return Decision.fail(problem)
         if md.save_coords:
-            save_coords(ctx, self.chain, name)
+            save_coords(ctx, self.chain, name, self.prmtop)
         return Decision.done()
 
     def _box_restart(self, ctx: StageContext, attempt: int, rst: Path, mdin: Path) -> Decision:
@@ -207,7 +208,7 @@ class PmemdRun:
         )
 
 
-def save_coords(ctx: StageContext, chain: AmberChain, name: str) -> None:
+def save_coords(ctx: StageContext, chain: AmberChain, name: str, prmtop: Path | None = None) -> None:
     """coords/NAME.rst7 (copy) and coords/NAME.pdb (cpptraj; a failure only warns)."""
     coords = ctx.path("coords")
     coords.mkdir(exist_ok=True)
@@ -215,7 +216,7 @@ def save_coords(ctx: StageContext, chain: AmberChain, name: str) -> None:
     if ctx.engine.cpptraj_command() is None:
         log.warn(f"cpptraj not found: coords/{name}.pdb not written")
         return
-    lines = [f"parm {chain.prmtop}", f"trajin {name}.rst7"]
+    lines = [f"parm {prmtop or chain.prmtop}", f"trajin {name}.rst7"]
     lines.append(f"strip !({chain.md.pdb_mask})" if chain.md.pdb_mask else "")
     lines += [f"trajout coords/{name}.pdb pdb", "run", "quit"]
     script, out = f"coords/{name}.cpptraj.in", f"coords/{name}.cpptraj.log"

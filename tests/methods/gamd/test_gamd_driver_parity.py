@@ -35,7 +35,9 @@ CASES = {
     "solution": case(),
     "membrane": case(system="membrane"),
     "cmd_replica3_mc": case(
-        method="cmd", legacy={"GAMD": "0", "REP": "3", "BAROSTAT": "mc"}, job={"replica": 3, "md.barostat": "mc"}
+        method="cmd",
+        legacy={"GAMD": "0", "REP": "3", "BAROSTAT": "mc"},
+        job={"replica": 3, "md.barostat": "mc", "long.enabled": False},  # 08_Long: tests/methods/cmd/test_cmd_long.py
     ),
     "uneven_segments_npt": case(
         legacy={"PROD_NS": "5", "GAMD_PROD_NS": "3", "GAMD_ENSEMBLE": "npt"},

@@ -19,6 +19,7 @@ from ...core.state import StateHandle
 from ..tokens import render_tokens
 from . import boost, render, topology
 from .config import AmberSystem, GamdConfig, GateConfig, MDConfig, SanityConfig
+from .long import long_stage
 from .namelist import number
 from .segments import prod_stage
 from .stage import AmberChain
@@ -283,6 +284,11 @@ def progress(plugin, workdir: Path) -> Progress:
     c = chain(job, getattr(job, "gamd", None))
     done = prod_stage(c).simulated(ctx)
     total = max(float(job.md.prod_ns), done)  # a gate extension runs longer than asked
+    long = getattr(job, "long", None)
+    if long is not None and long.enabled and long.prmtop_hmr is not None:
+        simulated = long_stage(c, long.prmtop_hmr, long.ns).simulated(ctx)
+        done += simulated
+        total += max(float(long.ns), simulated)
     if c.gamd is not None:
         production = boost.gamd_stages(c)[1]
         dt = number((workdir / "inputs" / f"{boost.PROD}.in").read_text(), "dt", f"{boost.PROD}.in")

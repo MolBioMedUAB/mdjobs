@@ -1,13 +1,14 @@
-# cmd — conventional MD with Amber (equilibration, unrestrained stage, stabilization gate)
+# cmd — conventional MD with Amber (equilibration, unrestrained stage, stabilization gate, 4 fs HMR production)
 
 ## Scientific question
 Equilibrated and unrestrained trajectories of a system (solution or membrane) for conventional analysis, and the starting
-point of enhanced-sampling runs. The 4 fs / HMR long stage (08_Long) is added in M7.
+point of enhanced-sampling runs; then long conventional production at 4 fs with hydrogen-mass repartitioning (08_Long).
 
 ## Method and references
 Minimisation, heating, restrained NPT equilibration and an unrestrained 07 NPT stage at 2 fs in segments (LEGACY_SPEC A),
-followed by the stabilization gate (system-level drift of energy, volume, density and temperature). Same as the `gamd` method with
-`GAMD=0` in the legacy driver. Engine: Amber pmemd / pmemd.cuda; nothing has run on a real engine from mdjobs yet.
+followed by the stabilization gate (system-level drift of energy, volume, density and temperature) and, with `long.enabled`,
+08_Long: NPT at 4 fs (dt 0.004, gamma_ln 2.0) with the HMR topology, without restraints (md_pipeline, LEGACY_SPEC C). Up to the
+gate it is the `gamd` method with `GAMD=0` in the legacy driver. EPtot jumps by about 1.5 % at the 2 fs -> 4 fs switch. Engine: Amber pmemd / pmemd.cuda; nothing has run on a real engine from mdjobs yet.
 
 ## Engine(s) and capabilities
 `amber` (pmemd for the first stage, pmemd.cuda for the rest; cpptraj optional).
@@ -21,6 +22,7 @@ followed by the stabilization gate (system-level drift of energy, volume, densit
 | 1 | 01_Min … 06_Calpha | EngineStage (Density: SegmentedStage chunks) | pmemd / pmemd.cuda | inputs/NN.in | NAME.mdin/out/rst7 | NAME.done | NAME.rst7 |
 | 2 | 07_Prod | SegmentedStage | pmemd.cuda | inputs/07_Prod.in | 07_Prod_NNN.* | NNN.done | rst7, out |
 | 3 | 07_gate | CheckStage | Python (check_equil maths) | 07_Prod_NNN.out | 07_Prod.equil_check.txt | verdict | state.json |
+| 4 | 08_Long (`long.enabled`) | SegmentedStage | pmemd.cuda, HMR topology | inputs/08_Long.in, last 07 restart | 08_Long_NNN.*, 08_Long.hmr.sha256 | NNN.done | rst7 |
 
 ## YAML block
 See `examples/cmd_solution.yaml` and `examples/cmd_membrane.yaml`.
@@ -49,19 +51,25 @@ See `examples/cmd_solution.yaml` and `examples/cmd_membrane.yaml`.
 | `gate.window_ns` | 75 | agent proposal — unconfirmed |
 | `gate.blocks` | 6 | agent proposal — unconfirmed |
 | `gate.extend_ns` | 0 | legacy script |
+| `long.enabled` | true | user decision (2026, CLAUDE.md §5: cmd adds `long:` enabled) |
+| `long.prmtop_hmr` | null | legacy script (`PFX_hmr.parm7`; required when enabled) |
+| `long.ns` | 500 | legacy script (LONG_NS) |
 
 ## Identity fields
-As `gamd` (without the GaMD settings): the legacy `run_config.txt` set plus `dens_chunks` and `chunked_stages`.
+As `gamd` (without the GaMD settings): the legacy `run_config.txt` set plus `dens_chunks` and `chunked_stages`. The HMR
+topology is not identity (so 08 can be added later); the first 08 segment records its sha256 in `08_Long.hmr.sha256` and a
+change afterwards is refused. Not identity: `long.ns` (longer values add segments).
 
 ## Outputs and analysis
-Legacy file names; `coords/*.rst7|pdb`; `07_Prod.equil_check.txt`.
+Legacy file names; `coords/*.rst7|pdb`; `07_Prod.equil_check.txt`; `08_Long_NNN.nc`.
 
 ## Sanity checks and failure modes
-As `gamd` without the GaMD stages. Gate failure: exit 3 (08_Long is not started once it exists).
+As `gamd` without the GaMD stages. Gate failure: exit 3 (08_Long is not started). The 08 segments have the density window.
 
 ## Validation plan
-1. Mock scenarios (tests/methods/cmd), driver parity with `run_MD.sh` (GAMD=0), conformance suite.
+1. Mock scenarios (tests/methods/cmd), driver parity with `run_MD.sh` (GAMD=0) and with `md_pipeline/run_MD.sh` for 08_Long,
+   the solution 08 template byte-identical to `md_pipeline/08_Long.in` (with mc), conformance suite.
 2. Smoke run on a real engine. **Not done yet.**
 
 ## Open questions for the user
-Membrane 08_Long smoke run (CLAUDE.md §12), with M7.
+The membrane 08_Long.in is new (CLAUDE.md §12) and needs a smoke run on a real engine; solution too.

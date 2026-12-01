@@ -10,9 +10,9 @@ from .render import PROD_STAGE
 from .stage import AmberChain, PmemdRun
 
 
-def steps_per_ns(ctx: StageContext) -> int:
-    """From the dt of the rendered (possibly hand-edited) 07 input."""
-    return int(1000 / number(ctx.path(f"inputs/{PROD_STAGE}.in").read_text(), "dt", f"{PROD_STAGE}.in") + 1e-6)
+def steps_per_ns(ctx: StageContext, stage: str = PROD_STAGE) -> int:
+    """From the dt of the rendered (possibly hand-edited) input of that stage."""
+    return int(1000 / number(ctx.path(f"inputs/{stage}.in").read_text(), "dt", f"{stage}.in") + 1e-6)
 
 
 def prod_stage(chain: AmberChain, total_ns: int | None = None) -> SegmentedStage:

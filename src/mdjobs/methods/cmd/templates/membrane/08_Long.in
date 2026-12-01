@@ -1,0 +1,14 @@
+ NPT @LONG_NS@ ns production, 4 fs with HMR topology (run in segments); @BARO_TEXT@ barostat. UNVALIDATED: smoke-run it first
+ &cntrl
+   imin=0, ntx=5, irest=1,
+   ntc=2, ntf=2, tol=0.0000001,
+   nstlim=@NSTLIM_LONG@, ntt=3, gamma_ln=2.0,
+   temp0=@TEMP@,
+   ntpr=2500, ntwr=250000, ntwx=@NTWX_LONG@,
+   dt=0.004, ig=-1,
+   ntb=2, cut=@CUT@, ioutfm=1, ntxo=2,
+   ntp=3, csurften=3, gamma_ten=0.0, ninterface=2,@BAROSTAT@
+ /
+ &ewald
+  skinnb=3.0,
+ /

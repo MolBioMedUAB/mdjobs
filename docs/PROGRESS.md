@@ -270,3 +270,15 @@ chain could be lost.
 - The ported files keep the legacy code (two ruff codes are ignored for `reweight.py`).
 - `core/proc.py` gained an `analyse` phase, stdin for gmx group choices and the detached start (DEVIATIONS 58).
 - Needs the `[analysis]` extra (numpy; matplotlib optional) on the machine that analyses.
+
+## M7 — `cmd` long stage (implemented overnight, 2026-12-01)
+
+| area | files |
+|---|---|
+| block | `blocks/amber/long.py` (segments from the last 07 restart, HMR topology, seeds continue the stage counter) |
+| method | `cmd` 1.1: `long:` block (on by default), `methods/cmd/templates/{solution,membrane}/08_Long.in`, examples |
+| tests | solution input byte-identical to `md_pipeline/08_Long.in` (with mc); 08 engine calls and mdin as `md_pipeline/run_MD.sh`; scenarios; conformance |
+
+- Done before M6 (`convert`): `parmed` and `scipy` are not installed here, so M6 could not be tested.
+- Membrane `08_Long.in` is unvalidated (CLAUDE.md §12): `validate` warns. Smoke-run both on a real engine.
+- `long.enabled` is true by default (CLAUDE.md §5): a `cmd` job without `long.prmtop_hmr` now fails `validate`.

@@ -1,4 +1,4 @@
-# Conventional MD of a membrane system (equilibration, 07 unrestrained stage, stabilization gate). Legacy defaults.
+# Conventional MD of a membrane system (equilibration, 07 unrestrained stage, stabilization gate, 4 fs HMR production). Legacy defaults.
 # The topology here is a tiny placeholder; point system.prmtop / system.inpcrd at your model.
 schema: 1
 name: example_cmd_membrane_rep1
@@ -27,4 +27,5 @@ md:
   pdb_mask: null
 sanity: {enabled: true, watch_s: 120, density_min: 0.90, density_max: 1.20}
 gate: {enabled: true, window_ns: 75, blocks: 6, extend_ns: 0}
+long: {enabled: true, prmtop_hmr: example_hmr.parm7, ns: 500}   # 08_Long: 4 fs on the HMR topology, segments of md.seg_ns
 slurm: {time: "7-00:00:00", cpus_per_task: 8, gpus: 1, partition: null}

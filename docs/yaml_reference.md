@@ -117,6 +117,7 @@ resolve against the YAML file's folder. `{home}`, `{data}`, `{scratch}` and `{re
 | key | type | default | provenance |
 |---|---|---|---|
 | `system` | block | required |  |
+| `system.type` | `solution` or `membrane` | `"solution"` | legacy script; `membrane` = semi-isotropic NPT stages (DEVIATIONS 68, user decision 2026-12-01) |
 | `system.top` | path | required |  |
 | `system.gro` | path | required |  |
 | `system.ndx` | path | required |  |

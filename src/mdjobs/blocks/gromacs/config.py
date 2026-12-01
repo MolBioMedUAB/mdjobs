@@ -12,6 +12,7 @@ from ...core.config import JobModel, JobPath
 
 
 class GromacsSystem(JobModel):
+    type: Literal["solution", "membrane"] = "solution"  # membrane: semi-isotropic pressure coupling in the NPT stages
     top: JobPath  # self-contained: no #include of local .itp files
     gro: JobPath
     ndx: JobPath  # must contain the groups System and Solute

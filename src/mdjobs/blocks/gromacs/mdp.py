@@ -12,6 +12,17 @@ from ...core.errors import ConfigError
 from ..tokens import render_tokens
 
 TEMPLATES = Path(__file__).parent / "mdp"
+SYSTEM_TYPES = ("solution", "membrane")
+
+
+def templates_for(system_type: str) -> Path:
+    """solution = the legacy templates (byte-identical to opes_pipeline); membrane = the same stages with semi-isotropic
+    pressure coupling in density, calpha and equil (DEVIATIONS: membrane OPES)."""
+    if system_type == "solution":
+        return TEMPLATES
+    if system_type == "membrane":
+        return TEMPLATES / "membrane"
+    raise ConfigError(f"system.type '{system_type}' is not one of {', '.join(SYSTEM_TYPES)}")
 STAGES = ("em1", "em2", "heat", "density", "calpha", "equil", "unbiased", "prod")
 
 

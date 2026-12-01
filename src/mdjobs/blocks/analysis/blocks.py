@@ -72,12 +72,16 @@ def summary(
         yield out()
 
 
-def read_rows(path: str) -> Iterator[list[float]]:
+def read_rows(path: str, width: int) -> Iterator[list[float]]:
+    """Data rows with at least `width` fields (the last line of a running COLVAR may be half written)."""
     with open(path) as fh:
         for line in fh:
-            if line.startswith("#") or not line.strip():
+            if line.startswith("#"):
                 continue
-            yield [float(x) for x in line.split()]
+            parts = line.split()
+            if len(parts) < width:
+                continue
+            yield [float(x) for x in parts]
 
 
 def main(argv=None, prog="blk") -> None:
@@ -91,7 +95,7 @@ def main(argv=None, prog="blk") -> None:
     ap.add_argument("--above", type=float, default=12.0, help="percentage of frames above this")
     a = ap.parse_args(argv)
     col = _columns(a.colvar, a.cv)
-    for line in summary(read_rows(a.colvar), a.block_ns, col, a.lo, a.hi, a.below, a.above):
+    for line in summary(read_rows(a.colvar, max(col.values()) + 1), a.block_ns, col, a.lo, a.hi, a.below, a.above):
         print(line)
 
 

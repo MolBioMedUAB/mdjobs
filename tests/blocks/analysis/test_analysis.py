@@ -222,3 +222,28 @@ def test_a_machine_can_ask_for_detached_analyses(monkeypatch, capsys):
     monkeypatch.setenv("MDJOBS_DETACHED", "1")  # the background process itself does not detach again
     assert runtime.prepare(["COLVAR"], ["analyse", "opes", "blocks"]) == ["COLVAR"]
     os.environ.pop("OMP_NUM_THREADS", None)
+
+
+def test_a_half_written_last_line_is_skipped(tmp_path, capsys):
+    path = colvar(tmp_path / "COLVAR", n=600)
+    blocks.main([str(path), "10"])
+    whole = capsys.readouterr().out
+    path.write_text(path.read_text() + " 12000.000000 9.5")
+    blocks.main([str(path), "10"])
+    assert capsys.readouterr().out == whole
+    with open(path) as fh:
+        assert frames.rows_of([*fh, " 12020.000000"])[-1][0] == 12000.0
+
+
+def test_help_and_print_are_never_detached(monkeypatch):
+    class Settings:
+        nice, omp_threads, detach = None, None, True
+
+    class Machine:
+        analysis = Settings()
+
+    monkeypatch.setattr(runtime, "current_machine", lambda: Machine())
+    monkeypatch.setattr(runtime, "spawn_self", lambda *a: pytest.fail("detached"))
+    monkeypatch.delenv("MDJOBS_DETACHED", raising=False)
+    for flag in ("--help", "--print"):
+        assert runtime.prepare(["image", flag], ["analyse", "cpptraj"]) == ["image", flag]

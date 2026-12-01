@@ -29,6 +29,8 @@ def rows_of(lines: Iterable[str], column: int = 1) -> list[tuple[float, float]]:
         if line.startswith("#") or not line.strip():
             continue
         parts = line.split()
+        if len(parts) <= column:  # the last line of a running COLVAR may be half written
+            continue
         t = float(parts[0])
         if last is not None and t <= last:
             continue

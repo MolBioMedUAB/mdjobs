@@ -31,7 +31,8 @@ def prepare(args: list[str], command: list[str]) -> list[str] | None:
     machine = current_machine()
     settings = machine.analysis if machine else None
     detach = "--detach" in flags or bool(settings and settings.detach and "--foreground" not in flags)
-    if detach and not os.environ.get("MDJOBS_DETACHED"):
+    interactive = {"-h", "--help", "--print"} & set(rest)  # the answer is wanted here, not in a log file
+    if detach and not interactive and not os.environ.get("MDJOBS_DETACHED"):
         name = "-".join(command[1:]) or "analyse"
         log_path = Path(f"mdjobs-{name}-{time.strftime('%Y%m%d-%H%M%S')}.log")
         pid = spawn_self([*command, *rest, *(["--nice"] if "--nice" in flags else [])], log_path)

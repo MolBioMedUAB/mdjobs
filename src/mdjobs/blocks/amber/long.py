@@ -18,9 +18,14 @@ LONG_STAGE = "08_Long"
 HMR_RECORD = "08_Long.hmr.sha256"  # the HMR topology the first segment used: later segments must use the same one
 
 
+def long_started(workdir: Path) -> bool:
+    """A finished 08 segment exists: the topology and the 07 end it continues from are fixed from then on."""
+    return any(workdir.glob(f"{LONG_STAGE}_[0-9][0-9][0-9].done"))
+
+
 def hmr_changed(workdir: Path, prmtop_hmr: Path) -> bool:
     record = workdir / HMR_RECORD
-    return record.is_file() and record.read_text().strip() != sha256_file(prmtop_hmr)
+    return long_started(workdir) and record.is_file() and record.read_text().strip() != sha256_file(prmtop_hmr)
 
 
 def _use_hmr(ctx: StageContext, prmtop_hmr: Path) -> None:
@@ -30,7 +35,8 @@ def _use_hmr(ctx: StageContext, prmtop_hmr: Path) -> None:
         raise ConfigError(
             f"{LONG_STAGE} was started with another HMR topology than {prmtop_hmr}: restore it, or use a new workdir"
         )
-    if not ctx.exists(HMR_RECORD):
+    if not long_started(ctx.workdir) or not ctx.exists(HMR_RECORD):
+        # until a segment has finished, a wrong file can simply be replaced
         atomic_write_text(ctx.path(HMR_RECORD), sha256_file(prmtop_hmr) + "\n")
 
 

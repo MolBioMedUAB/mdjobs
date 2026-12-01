@@ -181,7 +181,7 @@ def _derive(job, like: str, natom: int) -> boost.GamdInputs:
     )
 
 
-def _other_identity(plugin, workdir: Path, job) -> bool:
+def other_identity(plugin, workdir: Path, job) -> bool:
     """The directory holds a run of another identity: build refuses it, or (--force) moves it aside, so its state is moot."""
     old = ident.read_identity(workdir)
     if old is None:
@@ -204,7 +204,7 @@ def _gamd_settings_unchanged(plugin, job) -> list[Issue]:
         return []
     new = job.gamd.model_dump(mode="json")
     changed = [k for k in GAMD_FIXED_KEYS if k in old and old[k] != new[k]]
-    if not changed or _other_identity(plugin, workdir, job):
+    if not changed or other_identity(plugin, workdir, job):
         return []
     return [
         error(

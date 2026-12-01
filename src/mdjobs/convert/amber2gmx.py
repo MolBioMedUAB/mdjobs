@@ -91,6 +91,7 @@ def main(argv: list[str] | None = None, prog: str = "amber2gmx.py") -> None:
         first_metal = min(metal_res)
         first_wat = max(metal_res) + 1  # first residue after the last Ca2+
     else:  # no metal site: the solute ends before the first water or ion
+        print(f"[warn] no residue named {', '.join(metal_names)}: no metal restraints are written")
         first_wat = min([r.idx for r in p.residues if r.name in water_names or r.name in ion_names] + [len(p.residues)])
         first_metal = first_wat
     solute_atoms = sum(len(r.atoms) for r in p.residues if r.idx < first_wat)

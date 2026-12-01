@@ -169,3 +169,42 @@ def test_long_segments_match_the_md_pipeline_driver(tmp_path, monkeypatch):
         port, old = (wd / name).read_text().split("\n", 1), (legacy / name).read_text().split("\n", 1)
         assert port[1] == old[1], name
         assert old[0].replace("500 ns", "4 ns") == port[0]  # the legacy title names 500 ns whatever LONG_NS is
+
+
+def test_07_cannot_be_extended_once_long_started(h):
+    p = h.write_job(tag="pl")
+    wd = h.build(p)
+    assert h.run(wd) == 0
+    longer = h.write_job({"md.prod_ns": 8}, tag="pl")
+    assert "prod-after-long" in [i.code for i in jobdir.core_issues(h.load(longer))]
+    (wd / "07_Prod_002.done").unlink()  # as if a new 07 segment were asked for
+    h.clear_mock_log()
+    assert h.run(wd) == 2 and h.mock_calls() == []
+
+
+def test_a_wrong_hmr_topology_can_be_replaced_until_a_segment_finishes(h, monkeypatch):
+    p = h.write_job(tag="fx")
+    wd = h.build(p)
+    monkeypatch.setenv("MOCK_FAIL_STAGE", "08_Long_001")
+    assert h.run(wd) == 1 and (wd / "08_Long.hmr.sha256").is_file()
+    monkeypatch.delenv("MOCK_FAIL_STAGE")
+    hmr = p.parent / "example_hmr.parm7"
+    hmr.write_text(hmr.read_text() + "\n")
+    assert "hmr-changed" not in [i.code for i in jobdir.core_issues(h.load(p))]
+    assert h.run(wd) == 0 and (wd / "08_Long_002.done").exists()
+
+
+def test_an_unrepartitioned_topology_is_warned_about(h):
+    p = h.write_job(tag="mass")
+    hmr = p.parent / "example_hmr.parm7"
+    hmr.write_text(hmr.read_text() + "%FLAG MASS\n%FORMAT(5E16.8)\n  1.20100000E+01  1.00800000E+00\n")
+    assert "hmr-not-repartitioned" in [i.code for i in jobdir.core_issues(h.load(p))]
+    hmr.write_text(hmr.read_text() + "  3.02400000E+00\n")
+    assert "hmr-not-repartitioned" not in [i.code for i in jobdir.core_issues(h.load(p))]
+
+
+def test_force_over_another_identity_ignores_the_old_long_stage(h):
+    wd = h.build(h.write_job(tag="fo"))
+    assert h.run(wd) == 0
+    h.build(h.write_job({"md.temp_k": 300.0, "md.prod_ns": 8}, tag="fo"), force=True)
+    assert (wd / ".replaced" / "run-1" / "08_Long_001.done").is_file()

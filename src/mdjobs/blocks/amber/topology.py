@@ -37,6 +37,22 @@ class Topology:
         return self.pointers[residue] - 1 if residue < self.nres else self.natom
 
 
+def read_masses(path: str | Path) -> list[float]:
+    """The MASS section of a parm7 (amu); empty when the file has none or cannot be read."""
+    masses: list[float] = []
+    inside = False
+    try:
+        with open(path) as fh:
+            for line in fh:
+                if line.startswith("%FLAG"):
+                    inside = line.split()[1] == "MASS"
+                elif inside and not line.startswith("%"):
+                    masses += [float(x) for x in line.split()]
+    except (OSError, ValueError, IndexError):
+        return []
+    return masses
+
+
 def read_parm7(path: str | Path) -> Topology:
     sections: dict[str, list] = {}
     current = None

@@ -294,3 +294,11 @@ chain could be lost.
 - **Not verified:** ParmEd and scipy are not installed on this machine. Run one real conversion (AmberTools environment) and
   `check-topology` on it before relying on it; compare with a topology made by the legacy script.
 - `analysis.py` duplicate registration in `cli.py` (added in M5 next to the M0 one) removed here.
+
+### M5-M7 review — "approve with notes" (partial coverage: reading budget), findings fixed with tests
+
+07 could be extended after `08_Long` had started (now refused, DEVIATIONS 62); a failed first 08 segment locked the job to its
+HMR file; `build --force` could be blocked by the old run's HMR record; `blocks` and `frames` crashed on a half-written last
+COLVAR line; `--help`/`--print` were detached on machines with `analysis.detach`; added warnings for a topology that does not
+look repartitioned and for a conversion with no metal residue found. Not reviewed: `check_topology` port, adapter argv for
+`trjconv`, CLI wiring.

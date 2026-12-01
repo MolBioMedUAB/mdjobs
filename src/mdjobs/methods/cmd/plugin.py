@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from mdjobs.blocks.amber import job as amber
 from mdjobs.blocks.amber import render, topology
-from mdjobs.blocks.amber.long import HMR_RECORD, LONG_STAGE, hmr_changed
+from mdjobs.blocks.amber.long import HMR_RECORD, LONG_STAGE, hmr_changed, long_started
 from mdjobs.blocks.amber.namelist import number
 from mdjobs.blocks.tokens import render_tokens
 from mdjobs.core.errors import ConfigError
@@ -32,7 +33,25 @@ def render_long(job, outdir: Path) -> None:
     (outdir / name).write_text(render_tokens(template, values, name))
 
 
-def _check_hmr(job) -> list[Issue]:
+def _check_prod_after_long(job) -> list[Issue]:
+    """New 07 segments after 08_Long started would branch off data that nothing continues."""
+    if not long_started(job.workdir):
+        return []
+    wanted = math.ceil(job.md.prod_ns / job.md.seg_ns)
+    done = len(list(job.workdir.glob(f"{render.PROD_STAGE}_[0-9][0-9][0-9].done")))
+    if wanted <= done:
+        return []
+    return [
+        error(
+            "prod-after-long",
+            f"md.prod_ns asks for {wanted} 07 segments, {done} exist and {LONG_STAGE} has already started in {job.workdir}",
+            "md.prod_ns",
+            "extend long.ns instead, or use a new workdir",
+        )
+    ]
+
+
+def _check_hmr(job, moved_aside: bool) -> list[Issue]:
     long = job.long
     if long.prmtop_hmr is None:
         return [
@@ -59,7 +78,16 @@ def _check_hmr(job) -> list[Issue]:
                 "long.prmtop_hmr",
             )
         )
-    if hmr_changed(job.workdir, long.prmtop_hmr):
+    masses = topology.read_masses(long.prmtop_hmr)
+    if masses and not any(2.5 < m < 4.0 for m in masses):  # repartitioned hydrogens weigh about 3 amu
+        issues.append(
+            warn(
+                "hmr-not-repartitioned",
+                f"{long.prmtop_hmr.name} has no hydrogen of about 3 amu: it does not look repartitioned, and 08_Long runs at 4 fs",
+                "long.prmtop_hmr",
+            )
+        )
+    if not moved_aside and hmr_changed(job.workdir, long.prmtop_hmr):
         issues.append(
             error(
                 "hmr-changed",
@@ -87,8 +115,12 @@ class CmdPlugin(MethodPlugin):
                     "md.barostat",
                 )
             )
+        # a run of another identity in the workdir is refused or moved aside by build: its progress does not count
+        moved_aside = amber.other_identity(self, job.workdir, job)
+        if not moved_aside:
+            issues += _check_prod_after_long(job)
         if job.long.enabled:
-            issues += _check_hmr(job)
+            issues += _check_hmr(job, moved_aside)
             if job.system.type == "membrane":
                 issues.append(
                     warn(

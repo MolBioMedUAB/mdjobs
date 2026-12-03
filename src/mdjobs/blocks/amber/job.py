@@ -229,6 +229,11 @@ def build_inputs(job, workdir: Path) -> None:
             log.warn(message)
 
 
+def external_inputs(job) -> list[Path]:
+    """Read from where the job file points (build does not copy them)."""
+    return [job.system.prmtop, job.system.inpcrd]
+
+
 def identity(job) -> dict:
     system, md = job.system, job.md
     top = topology.read_parm7(system.prmtop)

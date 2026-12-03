@@ -26,6 +26,9 @@ class GamdPlugin(MethodPlugin):
     def stages(self, job):
         return build_stages(job)
 
+    def external_inputs(self, job) -> list[Path]:
+        return amber.external_inputs(job)
+
     def identity(self, job) -> dict:
         return amber.identity(job)
 

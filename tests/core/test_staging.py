@@ -347,3 +347,20 @@ def test_external_inputs_are_copied_to_scratch_and_handed_to_the_stages(tmp_path
     copy = scratch / staging.INPUT_COPIES / "1" / outside.name
     assert seen == [copy] and copy.read_text() == "data\n"
     assert not (wd / staging.INPUT_COPIES).exists()  # never copied back as a result
+
+
+@pytest.mark.parametrize("method", ["cmd", "gamd"])
+def test_a_staged_amber_run_reads_its_topology_and_coordinates_from_scratch(tmp_path, monkeypatch, method):
+    h = staged_harness(tmp_path, monkeypatch, method)
+    wd = h.build(h.write_job({"staging.need_mb": 1}))
+    rj = jobdir.load_resolved(wd)
+    originals = rj.plugin.external_inputs(rj.job)
+    assert rj.job.system.prmtop in originals and rj.job.system.inpcrd in originals
+    scratch = in_job(monkeypatch, tmp_path, 21)
+    assert run(wd) == 0
+    commands = (scratch / "commands.log").read_text()
+    for n, source in enumerate(originals, 1):
+        copy = scratch / staging.INPUT_COPIES / str(n) / source.name
+        assert copy.read_bytes() == source.read_bytes()
+        assert str(copy) in commands and str(source) not in commands
+    assert not (wd / staging.INPUT_COPIES).exists()  # never copied back as a result

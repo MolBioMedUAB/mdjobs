@@ -182,7 +182,8 @@ otherwise 1.
 Staging happens when the machine has `paths.scratch`, the run is inside a SLURM job, and it is not a smoke run.
 
 1. Write `need_mb` MB (default 1000) into the results folder to test the quota.
-2. Copy the inputs to scratch and restore earlier results (the newer file wins).
+2. Copy the inputs to scratch (for Amber also `prmtop`, `inpcrd` and `long.prmtop_hmr`, into `staged_inputs/`) and restore
+   earlier results (the newer file wins).
 3. Run in `$SCRATCH` (if that folder is already named after the job id) or in `$SCRATCH/mdjobs-<name>-<jobid>`.
 4. Copy results back every `sync_every_s` seconds (default 1800), on SIGUSR1 (the script asks SLURM for it 900 s before the end),
    and at the end.

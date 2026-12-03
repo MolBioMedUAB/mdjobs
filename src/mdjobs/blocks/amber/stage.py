@@ -94,7 +94,7 @@ class PmemdRun:
             "device": self._device(),
             "i": f"{name}.mdin",
             "o": f"{name}.out",
-            "p": str(self.prmtop or self.chain.prmtop),
+            "p": str(ctx.local(self.prmtop or self.chain.prmtop)),
             "c": start,
             "r": f"{name}.rst7",
             "ref": start
@@ -216,7 +216,7 @@ def save_coords(ctx: StageContext, chain: AmberChain, name: str, prmtop: Path | 
     if ctx.engine.cpptraj_command() is None:
         log.warn(f"cpptraj not found: coords/{name}.pdb not written")
         return
-    lines = [f"parm {prmtop or chain.prmtop}", f"trajin {name}.rst7"]
+    lines = [f"parm {ctx.local(prmtop or chain.prmtop)}", f"trajin {name}.rst7"]
     lines.append(f"strip !({chain.md.pdb_mask})" if chain.md.pdb_mask else "")
     lines += [f"trajout coords/{name}.pdb pdb", "run", "quit"]
     script, out = f"coords/{name}.cpptraj.in", f"coords/{name}.cpptraj.log"

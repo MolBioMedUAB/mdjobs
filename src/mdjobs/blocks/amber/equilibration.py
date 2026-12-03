@@ -30,7 +30,7 @@ def setup_count(chain: AmberChain, ctx: StageContext) -> int:
 def restart_after(chain: AmberChain, ctx: StageContext, index: int) -> str:
     """Restart written by setup stage `index`; the model coordinates for index -1."""
     if index < 0:
-        return str(chain.inpcrd)
+        return str(ctx.local(chain.inpcrd))
     name = setup_names(chain.system_type)[index]
     return f"{name}_{_chunks(chain, ctx):03d}.rst7" if _chunked(chain, name) else f"{name}.rst7"
 

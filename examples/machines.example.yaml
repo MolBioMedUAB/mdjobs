@@ -60,5 +60,6 @@ csuc:
 picard:
   detect: {hostname: ["<pattern>"]}
   scheduler: slurm
-  paths: {home: <home>}
+  paths: {home: <home>, data: $DATA, scratch: $SCRATCH}   # without scratch the job runs in place (no staging)
+  staging: {results_to: data}      # or home; a job's staging.results_to wins
   # same keys as above; any engine not listed is simply not available on this machine

@@ -139,6 +139,10 @@ class CmdPlugin(MethodPlugin):
     def stages(self, job):
         return build_stages(job)
 
+    def external_inputs(self, job) -> list[Path]:
+        hmr = [job.long.prmtop_hmr] if job.long.enabled and job.long.prmtop_hmr is not None else []
+        return amber.external_inputs(job) + hmr
+
     def identity(self, job) -> dict:
         return amber.identity(job)
 

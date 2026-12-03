@@ -115,11 +115,13 @@ def format_validation_error(e: ValidationError, source: str, method: str | None 
     return f"{source}: invalid job" + (f" for method '{method}'" if method else "") + ":\n" + "\n".join(lines)
 
 
-def read_yaml(path: Path) -> tuple[dict[str, Any], str]:
-    try:
-        text = path.read_text()
-    except OSError as e:
-        raise ConfigError(f"cannot read {path}: {e}") from e
+def read_yaml(path: Path, text: str | None = None) -> tuple[dict[str, Any], str]:
+    """The mapping and the text of a job file. With text, that text is parsed and path only names it."""
+    if text is None:
+        try:
+            text = path.read_text()
+        except OSError as e:
+            raise ConfigError(f"cannot read {path}: {e}") from e
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as e:
@@ -143,11 +145,13 @@ def load_job(
     *,
     machines_file: str | os.PathLike | None = None,
     machine_name: str | None = None,
+    text: str | None = None,
 ) -> LoadedJob:
+    """text: use it as the content of the job file, which then need not exist yet (`mdjobs submit --rep`)."""
     from . import registry
 
     path = Path(yaml_path).resolve()
-    raw, text = read_yaml(path)
+    raw, text = read_yaml(path, text)
     raw = apply_protocol_alias(raw, str(path))
     method = raw.get("method")
     if not isinstance(method, str):

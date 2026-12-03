@@ -1,6 +1,6 @@
 # Adding a method to mdjobs
 
-This is the procedure for the planned `/new-method` Claude Code skill (not created yet). A method is a plugin folder
+This is the procedure that the `/mdjobs-new-method` Claude Code skill (`.claude/skills/mdjobs-new-method/SKILL.md`) follows. A method is a plugin folder
 `src/mdjobs/methods/<name>/` (CLAUDE.md §3). It is built from existing blocks, it passes the conformance suite, and the core is
 not edited. How the code is organised today: [architecture](architecture.md).
 
@@ -78,6 +78,8 @@ What can go wrong physically or numerically and how the runner detects it (e.g. 
 8. Tests in `tests/methods/<name>/`: scenarios (normal, resume after each stage, wall-time stop, failure detection),
    golden files for generated inputs. Extend the mock engine if the method uses new engine flags.
 9. Docs: `METHOD.md` complete; a `docs/DEVIATIONS.md` row if it replaces legacy behavior; `docs/yaml_reference.md` regenerated.
+10. Update the `/mdjobs-new-job` skill: the method list, the engine the machine needs, the input files and settings to ask for, the
+    YAML keys specific to the method, and what is unverified.
 
 ## 4. Definition of done
 - `pytest -q` passes, including `tests/conformance` for the new method and all existing ones.
@@ -85,6 +87,7 @@ What can go wrong physically or numerically and how the runner detects it (e.g. 
 - `mdjobs submit --print` shows a sensible sbatch for each machine that has the capability, and is refused for the others.
 - The method card lists every default with its provenance. Unverified engine keywords are listed as such, together with
   the smoke run that will verify them.
+- The `/mdjobs-new-job` skill lists the new method and asks for its inputs and settings.
 - Final report to the user: what was built, what is unverified, the exact smoke-run command to try first.
 
 ## 5. Sketch: how a planned method maps onto the design (substrate entry with funnel OPES)

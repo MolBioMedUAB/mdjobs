@@ -103,7 +103,7 @@ tests/
   mocks/mock_pmemd.py mock_gmx.py    # mock engines; a new engine adapter ships its mock
   fixtures/  golden/
 docs/LEGACY_SPEC.md  docs/DEVIATIONS.md  docs/ADDING_A_METHOD.md  docs/yaml_reference.md (generated)
-.claude/skills/new-method/SKILL.md   # the /new-method workflow for Claude Code
+.claude/skills/mdjobs-new-method/SKILL.md   # the /mdjobs-new-method workflow for Claude Code
 machines.yaml (the user's, at the repo root; examples/machines.example.yaml for tests)
 ```
 
@@ -168,7 +168,7 @@ These tests are parametrized over the registry, so every method gets them automa
 9. No engine call during `validate` or `build` (the mocks fail if called outside `run`).
 
 ### 3.5 How a new method is added
-Use the `/new-method <name>` skill in Claude Code, which follows `docs/ADDING_A_METHOD.md`:
+Use the `/mdjobs-new-method <name>` skill in Claude Code, which follows `docs/ADDING_A_METHOD.md`:
 1. Interview the user and write the method card.
 2. **Stop for approval.**
 3. Scaffold with `mdjobs dev new-method <name> --engine <e> --kind <stage pattern>`.
@@ -503,7 +503,7 @@ On machines with `analysis.nice`, `analyse` runs under `nice -n 19` with `OMP_NU
 - **M3** GROMACS blocks + PLUMED builders (helix preset byte-identical) + method `opes` (full, from_state) + conformance.
 - **M4** sbatch rendering, submit/chain/array, status, staging (+ fake `sbatch`/`squeue`/`sacct` on PATH).
 - **M5** Analysis subcommands. **M6** `convert`. **M7** 08_Long templates and the `cmd` long stage.
-- After M7, new methods are added one at a time with `/new-method`.
+- After M7, new methods are added one at a time with `/mdjobs-new-method`.
 
 ## 11. Conventions
 

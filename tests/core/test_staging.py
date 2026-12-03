@@ -324,3 +324,26 @@ def test_data_folders_of_jobs_outside_home_do_not_collide(tmp_path, monkeypatch)
     assert job._folder("data", "results_to") == data / Path(*outside.parts[1:])
     job.workdir = (data / "md" / "rep1").resolve()
     assert job._folder("data", "results_to") == job.workdir  # already in the data area
+
+
+def test_external_inputs_are_copied_to_scratch_and_handed_to_the_stages(tmp_path, monkeypatch):
+    h = staged_harness(tmp_path, monkeypatch)
+    wd = h.build(h.write_job({"staging.need_mb": 1}))
+    outside = tmp_path / "elsewhere" / "extra.dat"
+    outside.parent.mkdir()
+    outside.write_text("data\n")
+    monkeypatch.setattr(type(h.plugin), "external_inputs", lambda self, job: [outside, outside.parent / "missing"])
+    scratch = in_job(monkeypatch, tmp_path, 20)
+    seen = []
+    original = staging.Runner.run
+
+    def spy(runner):
+        code = original(runner)
+        seen.append(runner.ctx.local(outside))
+        return code
+
+    monkeypatch.setattr(staging.Runner, "run", spy)
+    assert run(wd) == 0
+    copy = scratch / staging.INPUT_COPIES / "1" / outside.name
+    assert seen == [copy] and copy.read_text() == "data\n"
+    assert not (wd / staging.INPUT_COPIES).exists()  # never copied back as a result

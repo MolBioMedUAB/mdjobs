@@ -37,10 +37,18 @@ from .sbatch import SCRIPT_NAME
 from .submit import queued_ids, sbatch
 
 STATE_FILE = "state.json"
-NEVER = ("inputs/", "logs/", ".replaced/", "dryrun/", ".mdjobs", ".build-")  # not staged in either direction
+NEVER = (
+    "inputs/",
+    "staged_inputs/",
+    "logs/",
+    ".replaced/",
+    "dryrun/",
+    ".mdjobs",
+    ".build-",
+)  # not staged in either direction
 OWNER_FILE = ".mdjobs-owner.json"  # in a results folder that is not the job directory
 COPY_FAILED = ".mdjobs-copy-failed"  # in the job directory
-OUTSIDE_HOME = "_outside_home"  # under paths.data: job directories that are not under paths.home
+INPUT_COPIES = "staged_inputs"  # in the run directory: the files of plugin.external_inputs()
 DEFAULT_NEED_MB = 1000
 DEFAULT_SYNC_S = 1800
 SETTLE_S = 2.0  # before a missing file counts as removed (an engine may be renaming its checkpoint)
@@ -134,6 +142,7 @@ class Staging:
         self.need_mb = job.staging.need_mb if job.staging.need_mb is not None else DEFAULT_NEED_MB
         self.every_s = job.staging.sync_every_s or DEFAULT_SYNC_S
         self.settle_s = SETTLE_S
+        self.local_files: dict[Path, Path] = {}  # original input file -> its copy in the run directory
         self._known: set[str] = set()  # result files in the results folder, from this job or an earlier one
         self._lock = threading.RLock()  # SIGUSR1 may arrive while the main thread is copying
 
@@ -141,18 +150,10 @@ class Staging:
         if choice == "home":
             return self.workdir
         if choice == "data":
-            data = expand(self.rj.machine.paths.data or "")
-            if not data or "$" in data:
+            folder = self.rj.machine.data_folder(self.workdir)
+            if folder is None:
                 raise ConfigError(f"staging.{key}: data, but paths.data of this machine is not set in the job")
-            if self.workdir.is_relative_to(Path(data).resolve()):
-                return self.workdir  # the job directory is already in the data area
-            home = Path(expand(self.rj.machine.paths.home))
-            try:
-                relative = self.workdir.relative_to(home.resolve())
-            except ValueError:
-                # the whole path (replicas are often all called rep1), apart from the folders of jobs under home
-                relative = Path(OUTSIDE_HOME, *self.workdir.parts[1:])
-            return Path(data) / relative
+            return folder
         path = Path(expand(choice))
         if not path.is_absolute():
             raise ConfigError(f"staging.{key} must be home, data or an absolute path, not '{choice}'")
@@ -251,6 +252,7 @@ class Staging:
             if (self.workdir / name).is_file():
                 _copy(self.workdir / name, self.run_dir / name)
         shutil.copytree(self.workdir / "inputs", self.run_dir / "inputs", dirs_exist_ok=True)
+        self._copy_external_inputs()
         restored = 0
         for rel, path in _files(self.results):
             if self.selected(rel):
@@ -261,6 +263,15 @@ class Staging:
         if restored:
             log.info(f"staging: restored {restored} result file(s) from {self.results}")
         self._merge_state()
+
+    def _copy_external_inputs(self) -> None:
+        """Topologies and coordinates the job reads from outside its directory: the run reads copies in scratch."""
+        for n, source in enumerate(self.rj.plugin.external_inputs(self.rj.job), 1):
+            if not source.is_file():
+                continue  # the identity check or the stage that needs it says what is missing
+            target = self.run_dir / INPUT_COPIES / str(n) / source.name  # numbered: two files may share a name
+            _copy(source, target)
+            self.local_files[Path(source)] = target
 
     def _merge_state(self) -> None:
         """The history of earlier jobs (from the results folder) with the SLURM ids recorded at submission."""
@@ -414,7 +425,11 @@ class Staging:
         code, copied = int(ExitCode.ERROR), False
         try:
             code = Runner(
-                self.run_dir, allow_config_change=allow_config_change, hooks=hooks, install_signals=install_signals
+                self.run_dir,
+                allow_config_change=allow_config_change,
+                hooks=hooks,
+                install_signals=install_signals,
+                local_files=self.local_files,
             ).run()
         finally:
             stop.set()

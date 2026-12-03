@@ -72,7 +72,8 @@ What can go wrong physically or numerically and how the runner detects it (e.g. 
    A missing stage type or engine feature → **stop and propose a core change** (CLAUDE.md rule 7).
 4. `templates/`: engine inputs in `@TOKEN@` format, with a header comment saying which method/version wrote them.
 5. `outputs()`: every restart and result pattern (this drives staging, resume and status).
-6. `identity()`, `progress()`, optional `cli()` for analysis.
+6. `identity()`, `progress()`, optional `cli()` for analysis. If the run reads files that `build()` does not copy into
+   `inputs/`, return them from `external_inputs()` and open them through `ctx.local(path)`, so that staging copies them.
 7. `examples/*.yaml`: one per variant, valid against a real-looking `machines.yaml` entry.
 8. Tests in `tests/methods/<name>/`: scenarios (normal, resume after each stage, wall-time stop, failure detection),
    golden files for generated inputs. Extend the mock engine if the method uses new engine flags.

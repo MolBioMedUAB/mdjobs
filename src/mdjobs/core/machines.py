@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from .errors import ConfigError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+OUTSIDE_HOME = "_outside_home"  # under paths.data: job directories that are not under paths.home
 
 
 class _M(BaseModel):
@@ -115,6 +116,20 @@ class Machine(_M):
     def results_to(self, job_choice: str | None) -> str:
         """Where a staged job keeps its results: the job's choice, the machine's, then data if there is one, else home."""
         return job_choice or self.staging.results_to or ("data" if self.paths.data else "home")
+
+    def data_folder(self, workdir: Path) -> Path | None:
+        """Where results_to: data keeps the results of `workdir`; None if paths.data (or home) is not set here."""
+        data = expand(self.paths.data or "")
+        if not data or "$" in data:
+            return None
+        if workdir.is_relative_to(Path(data).resolve()):
+            return workdir  # the job directory is already in the data area
+        try:
+            relative = workdir.relative_to(Path(expand(self.paths.home)).resolve())
+        except ValueError:
+            # the whole path (replicas are often all called rep1), apart from the folders of jobs under home
+            relative = Path(OUTSIDE_HOME, *workdir.parts[1:])
+        return Path(data) / relative
 
     def capabilities(self) -> set[str]:
         caps: set[str] = set()

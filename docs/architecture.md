@@ -48,6 +48,7 @@ name. Names starting with `_` are private (hidden from `mdjobs methods`).
 | `outputs(job)` | yes | `OutputSpec`: restart, results and excluded patterns (drives staging) |
 | `validate(job, machine)` | no | list of `Issue` |
 | `build(job, workdir)` | no | write `inputs/` |
+| `external_inputs(job)` | no | files outside the job directory that staging copies to scratch (stages open them with `ctx.local`) |
 | `progress(workdir)` | no | default: first stage not done |
 | `cli()` | no | a typer app mounted as `mdjobs analyse <name>` |
 

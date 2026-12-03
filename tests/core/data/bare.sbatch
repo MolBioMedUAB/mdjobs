@@ -7,6 +7,9 @@
 
 # Job alox5_rep1 (method some_method, machine box). Written by `mdjobs build`; a hand edit is kept.
 # Submit with `mdjobs submit /h/md/alox5/rep1` (or `sbatch submit.sbatch` from the job directory).
+#
+# No staging: this machine has no paths.scratch in machines.yaml, so the job runs in the job directory.
+# To run in $SCRATCH, set paths.scratch for the machine and build again.
 set -o pipefail
 
 echo "================ submission record ================"

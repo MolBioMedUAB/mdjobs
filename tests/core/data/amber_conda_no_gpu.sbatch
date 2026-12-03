@@ -9,6 +9,14 @@
 
 # Job alox5_rep1 (method some_method, machine box). Written by `mdjobs build`; a hand edit is kept.
 # Submit with `mdjobs submit /h/md/alox5/rep1` (or `sbatch submit.sbatch` from the job directory).
+#
+# Staging: `mdjobs run` (last line) makes these copies inside the job.
+#   1. copy the input files and earlier results to /scratch (or a mdjobs-* folder in it)
+#   2. run the simulation there
+#   3. copy the results back to /h/md/alox5/rep1
+#      every 1800 s, before the time limit and at the end
+#   full copy of the job: /h/md/alox5/rep1/<job id>/
+# To change the destination, set staging.results_to (home | data | a path) in job.yaml and build again.
 set -o pipefail
 
 echo "================ submission record ================"

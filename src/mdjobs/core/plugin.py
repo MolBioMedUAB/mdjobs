@@ -153,6 +153,11 @@ class MethodPlugin:
         """Render inputs and copy start files into `workdir` (the core hands over a scratch dir and installs the files).
         Must be deterministic: the same job gives byte-identical files (no timestamps)."""
 
+    def external_inputs(self, job) -> list[Path]:
+        """Files outside the job directory that the run reads. Staging copies them to scratch; stages must open them
+        through ctx.local(path). Files that build() copies into inputs/ do not belong here."""
+        return []
+
     def progress(self, workdir: Path) -> Progress:
         """Default: the first stage whose done test fails. Override to add lengths (ns done / total) and verdicts."""
         from .jobdir import stage_status

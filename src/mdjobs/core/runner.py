@@ -49,12 +49,14 @@ class Runner:
         allow_config_change: bool = False,
         hooks: Hooks | None = None,
         install_signals: bool = True,
+        local_files: dict[Path, Path] | None = None,
     ):
         self.workdir = Path(workdir).resolve()
         self.smoke = smoke
         self.allow = allow_config_change
         self.hooks = hooks or Hooks()
         self.install_signals = install_signals
+        self.local_files = dict(local_files or {})  # staging: original input file -> copy in scratch
         self.ctx: StageContext | None = None
 
     # ------------------------------------------------------------------------------------------ public
@@ -160,6 +162,7 @@ class Runner:
         for eng in sorted(rj.plugin.engines):
             engines[eng] = get_adapter(eng, rj.machine)
         ctx = self.ctx = make_context(rj, smoke=self.smoke, engines=engines)
+        ctx.local_files = self.local_files
         tag = log.dry if self.smoke else log.info
         tag(
             f"job {rj.job.name}: method {rj.plugin.name} v{rj.plugin.version}, machine {rj.machine_name}, "

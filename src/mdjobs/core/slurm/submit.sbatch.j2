@@ -5,6 +5,10 @@
 
 # Job {{ job_name }} (method {{ method }}, machine {{ machine }}). Written by `mdjobs build`; a hand edit is kept.
 # Submit with `mdjobs submit {{ workdir | sh }}` (or `sbatch {{ script }}` from the job directory).
+#
+{% for line in staging %}
+# {{ line }}
+{% endfor %}
 set -o pipefail
 
 echo "================ submission record ================"
@@ -18,7 +22,6 @@ if type module >/dev/null 2>&1; then
 {% for m in modules %}
   module load {{ m | sh }}
 {% endfor %}
-  module list 2>&1
 fi
 {% endif %}
 {% for folders in library_folders %}

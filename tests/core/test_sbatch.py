@@ -1,5 +1,4 @@
-"""The whole of submit.sbatch for machines that use every part of it. The reference files were written by the earlier plain
-Python builder, so they also show that the Jinja2 template changed nothing."""
+"""The whole of submit.sbatch for machines that use every part of it, against reference files."""
 
 import sys
 from pathlib import Path
@@ -52,7 +51,8 @@ CASES = {
 def test_script_is_unchanged(name):
     engines, own, entry = CASES[name]
     slurm = SimpleNamespace(**{"cpus_per_task": None, "gpus": None, "partition": None, "time": None, "extra": []} | own)
-    job = SimpleNamespace(name="alox5_rep1", slurm=slurm)
+    staging = SimpleNamespace(results_to=None, archive_to=None, sync_every_s=None)
+    job = SimpleNamespace(name="alox5_rep1", slurm=slurm, staging=staging)
     plugin = SimpleNamespace(name="some_method", engines=engines)
     text = sbatch.render(job, plugin, parse_machine("box", BASE | entry), "box", Path("/h/md/alox5/rep1"))
     assert text == (DATA / f"{name}.sbatch").read_text()

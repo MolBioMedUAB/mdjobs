@@ -42,6 +42,7 @@ class StageContext:
     started: float = field(default_factory=time.monotonic)
     stop_requested: bool = False  # set by the runner on SIGTERM/SIGINT
     stop_signal: int | None = None
+    local_files: dict[Path, Path] = field(default_factory=dict)  # staging: original input file -> copy in scratch
 
     @property
     def engine(self) -> "EngineAdapter":
@@ -52,6 +53,11 @@ class StageContext:
 
     def path(self, rel: str | os.PathLike) -> Path:
         return self.workdir / rel
+
+    def local(self, path: Path) -> Path:
+        """The file to read for an input outside the job directory (MethodPlugin.external_inputs): its scratch copy in a
+        staged run, else the file itself."""
+        return self.local_files.get(Path(path), Path(path))
 
     def exists(self, rel: str | os.PathLike) -> bool:
         return (self.workdir / rel).exists()

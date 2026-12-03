@@ -67,6 +67,39 @@ def header(job: Any, machine: Machine, workdir: Path) -> list[str]:
     return [f"#SBATCH {x}" for x in lines + extra]
 
 
+def staging_notes(job: Any, machine: Machine, workdir: Path) -> list[str]:
+    """The comment that says where the job runs and where its results go (core/slurm/staging.py does the copies)."""
+    scratch = machine.paths.scratch
+    if not scratch:
+        return [
+            "No staging: this machine has no paths.scratch in machines.yaml, so the job runs in the job directory.",
+            "To run in $SCRATCH, set paths.scratch for the machine and build again.",
+        ]
+    choice = machine.results_to(job.staging.results_to)
+    if choice == "home":
+        results = str(workdir)
+    elif choice == "data":
+        folder = machine.data_folder(workdir)
+        results = str(folder) if folder else f"{machine.paths.data}/<job directory relative to {machine.paths.home}>"
+    else:
+        results = choice
+    archive = job.staging.archive_to or "same"
+    if archive == "none":
+        full = "none (staging.archive_to: none)"
+    else:
+        base = {"same": results, "home": str(workdir), "data": str(machine.data_folder(workdir) or machine.paths.data)}
+        full = f"{base.get(archive, archive)}/<job id>/"
+    return [
+        "Staging: `mdjobs run` (last line) makes these copies inside the job.",
+        f"  1. copy the input files and earlier results to {scratch} (or a mdjobs-* folder in it)",
+        "  2. run the simulation there",
+        f"  3. copy the results back to {results}",
+        f"     every {job.staging.sync_every_s or 1800} s, before the time limit and at the end",
+        f"  full copy of the job: {full}",
+        "To change the destination, set staging.results_to (home | data | a path) in job.yaml and build again.",
+    ]
+
+
 _SAFE_PATH = re.compile(r"[A-Za-z0-9_./+@:,=~-]+")
 
 
@@ -123,6 +156,7 @@ def render(job: Any, plugin: Any, machine: Machine, machine_name: str, workdir: 
         workdir=workdir,
         script=SCRIPT_NAME,
         modules=modules,
+        staging=[" ".join(line.split("\n")) for line in staging_notes(job, machine, workdir)],
         library_folders=library_folders,
         env=env,
         venv=venv,

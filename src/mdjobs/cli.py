@@ -121,6 +121,13 @@ def submit(
     chain: int = typer.Option(1, "--chain", help="Submit N jobs, each starting when the previous one ended."),
     smoke: bool = typer.Option(False, "--smoke", help="Submit a smoke run (tiny version of every stage in dryrun/)."),
     print_only: bool = typer.Option(False, "--print", help="Show the sbatch command(s) without submitting."),
+    rep: Optional[int] = typer.Option(
+        None,
+        "--rep",
+        "-r",
+        min=0,
+        help="Submit this replica of the job YAML: writes JOB_repN.yaml next to it (never overwrites) and submits that.",
+    ),
     machine: Optional[str] = MachineOpt,
     machines_file: Optional[Path] = typer.Option(None, "--machines", help="machines.yaml"),
 ) -> None:
@@ -128,13 +135,23 @@ def submit(
     from .core.slurm import submit as slurm_submit
 
     if target.is_dir():
+        if rep is not None:
+            raise ConfigError(
+                f"{target} is a built job directory and its replica is fixed: use `mdjobs submit JOB.yaml --rep {rep}` "
+                "with the job file"
+            )
         built = jobdir.load_resolved(target)
         here = machines.detect_machine(machines_file, machine).name
         if here != built.machine_name and not print_only:
             raise ConfigError(f"{target} was built for machine '{built.machine_name}', but this is '{here}'")
         workdir = built.workdir
     else:
-        loaded = load_job(target, machines_file=machines_file, machine_name=machine)
+        copy = None if rep is None else cloning.replica_file(target, rep)
+        if copy is not None:
+            target = copy.path
+        loaded = load_job(
+            target, machines_file=machines_file, machine_name=machine, text=None if copy is None else copy.text
+        )
         if loaded.job.machine and loaded.job.machine != loaded.detected.name and not print_only:
             raise ConfigError(
                 f"{target} names machine '{loaded.job.machine}', but this is '{loaded.detected.name}': submit it there"
@@ -145,6 +162,10 @@ def submit(
         if jobdir.has_errors(issues):
             typer.echo("not submitting: fix the errors above", err=True)
             raise typer.Exit(int(ExitCode.CONFIG_REFUSED))
+        if copy is not None:
+            if copy.new:  # only now: a refused job leaves no file behind
+                copy.write()
+            log.info(f"replica {rep}: {'wrote' if copy.new else 'using'} {copy.path}")
         for w in jobdir.build_job(loaded).warnings:
             log.warn(w)
         workdir = loaded.job.workdir

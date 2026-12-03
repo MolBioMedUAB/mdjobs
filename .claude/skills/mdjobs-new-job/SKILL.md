@@ -49,8 +49,8 @@ Ask only what is not already known from the user's message:
    **agent proposals, unconfirmed** if the user has no preference, and say so.
 7. **Gate** (amber, on by default): keep it on unless the user says otherwise.
 8. **SLURM time** and, if needed, cpus and gpus (`slurm:` block). Default to the machine entry: leave the block out.
-9. **Workdir**: default `"{home}/md/<system>/<method>/rep{replica}"`. It must contain `{replica}`, so that changing `replica:`
-   later gives a new folder.
+9. **Workdir**: default `"{home}/md/<system>/<method>/rep{replica}"`. It must contain `{replica}`, so that another replica
+   (`submit --rep N`, or changing `replica:`) gets a new folder.
 
 Stop asking once you can fill every required key of the example.
 
@@ -105,8 +105,8 @@ Rules for `job.yaml`:
    mdjobs submit job.yaml
    ```
    Say, in the README and in the chat: the smoke run first; the first real submit only after the smoke run looks right
-   (`status` and `logs/`); the replica is changed by editing `replica:` in `job.yaml` (the workdir follows) or with
-   `mdjobs clone job.yaml --replica 2-3`.
+   (`status` and `logs/`); another replica is submitted with `mdjobs submit job.yaml --rep 3` (it writes `job_rep3.yaml`
+   next to `job.yaml` and submits that; the workdir follows), and `mdjobs clone job.yaml --replica 2-3` only writes the files.
 2. Create the archive from the parent folder, so that it unpacks to one folder:
    ```bash
    tar -czf <job name>.tar.gz <job name>

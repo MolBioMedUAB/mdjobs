@@ -2,6 +2,7 @@
 (M4), against fake sbatch/squeue/sacct (tests/mocks/fake_slurm.py)."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -191,6 +192,103 @@ def test_clone_writes_one_file_per_replica(tmp_path):
     shared.write_text("schema: 1\nname: x\nworkdir: /tmp/x\n")
     r = runner.invoke(app, ["clone", str(shared), "--replica", "2"])
     assert r.exit_code == 2 and "{replica}" in r.output
+
+
+# ------------------------------------------------------------------------------------------------------- submit --rep
+def test_submit_rep_builds_and_runs_that_replica(tmp_path, monkeypatch, slurm):
+    h = Harness(tmp_path, registry.get("cmd"), monkeypatch)
+    p = h.write_job(tag="rep")
+    original = p.read_bytes()
+    copy = p.with_name(f"{p.stem}_rep3.yaml")
+    r = runner.invoke(app, ["submit", str(p), "--rep", "3"])
+    assert r.exit_code == 0, r.output
+    assert f"wrote {copy}" in r.output and p.read_bytes() == original
+    wd = tmp_path / "home" / "jobs" / "rep" / "rep3"
+    assert not wd.with_name("rep1").exists()
+    assert (wd / "job.yaml").read_bytes() == copy.read_bytes()
+    built = jobdir.load_resolved(wd)
+    assert built.job.replica == 3 and built.job.workdir == wd and built.job.name.endswith("_rep3")
+    assert Path(slurm()[0]["cwd"]).resolve() == wd.resolve() and recorded_ids(wd) == ["1001"]
+    slurm("COMPLETED")
+    assert h.run(wd) == 0
+    seeds = {int(s) for f in wd.glob("*.mdin") for s in re.findall(r"\big=(\d+)", f.read_text())}
+    assert seeds and all(300000 < s < 400000 for s in seeds), seeds
+
+    again = runner.invoke(app, ["submit", str(p), "-r", "3"])  # the same copy is used again
+    assert again.exit_code == 0, again.output
+    assert f"using {copy}" in again.output and recorded_ids(wd) == ["1001", "1002"]
+
+
+def test_submit_rep_with_print_and_smoke(h, slurm):
+    p = h.write_job(tag="rp")
+    r = runner.invoke(app, ["submit", str(p), "-r", "2", "--print", "--smoke"])
+    assert r.exit_code == 0, r.output
+    assert "sbatch --parsable submit.sbatch --smoke" in r.output and "rp/rep2" in r.output and slurm() == []
+    r = runner.invoke(app, ["submit", str(p), "-r", "2", "--smoke"])
+    assert r.exit_code == 0, r.output
+    wd = h.load(p.with_name(f"{p.stem}_rep2.yaml")).job.workdir
+    assert wd.name == "rep2" and slurm()[0]["args"] == ["submit.sbatch", "--smoke"]
+    assert Path(slurm()[0]["cwd"]).resolve() == wd.resolve()
+
+
+def test_submit_rep_of_the_replica_the_file_already_has_writes_no_copy(h, slurm):
+    p = h.write_job({"workdir": "{home}/jobs/fixed"}, tag="same")  # no {replica} needed: nothing changes
+    before = sorted(p.parent.iterdir())
+    r = runner.invoke(app, ["submit", str(p), "--rep", "1"])
+    assert r.exit_code == 0, r.output
+    assert sorted(p.parent.iterdir()) == before and len(slurm()) == 1
+
+
+def test_submit_rep_never_overwrites_another_file(h, slurm, tmp_path):
+    p = h.write_job(tag="ow")
+    copy = p.with_name(f"{p.stem}_rep2.yaml")
+    copy.write_text("mine\n")
+    r = runner.invoke(app, ["submit", str(p), "--rep", "2"])
+    assert r.exit_code == 2, r.output
+    assert "not overwriting" in r.output and copy.read_text() == "mine\n"
+    assert not (tmp_path / "home" / "jobs" / "ow").exists() and slurm() == []
+
+    copy.unlink()
+    assert runner.invoke(app, ["submit", str(p), "--rep", "2"]).exit_code == 0
+    edited = copy.read_text() + "# edited by hand\n"
+    copy.write_text(edited)
+    slurm("COMPLETED")
+    r = runner.invoke(app, ["submit", str(p), "--rep", "2"])
+    assert r.exit_code == 2 and "differs from the copy" in r.output
+    assert copy.read_text() == edited and len(slurm()) == 1
+
+
+def test_submit_rep_needs_replica_in_the_workdir(h, slurm, tmp_path):
+    p = h.write_job({"workdir": "{home}/jobs/shared"}, tag="nr")
+    before = sorted(p.parent.iterdir())
+    r = runner.invoke(app, ["submit", str(p), "--rep", "2"])
+    assert r.exit_code == 2 and "{replica}" in r.output
+    assert sorted(p.parent.iterdir()) == before and slurm() == []
+    assert not (tmp_path / "home" / "jobs").exists()
+
+
+def test_submit_rep_is_refused_for_a_job_directory_and_its_job_file(h, slurm):
+    p = h.write_job(tag="dir")
+    wd = h.build(p)
+    before = sorted(wd.iterdir())
+    for rep in ("1", "2"):
+        r = runner.invoke(app, ["submit", str(wd), "--rep", rep])
+        assert r.exit_code == 2 and "replica is fixed" in r.output
+    r = runner.invoke(app, ["submit", str(wd / "job.yaml"), "--rep", "2"])
+    assert r.exit_code == 2 and "your original job file" in r.output
+    assert sorted(wd.iterdir()) == before and slurm() == [] and not wd.with_name("rep2").exists()
+
+
+def test_a_refused_submit_rep_leaves_no_file(h, slurm):
+    other = h.write_job({"machine": "mirfakts"}, tag="om")
+    invalid = h.write_job({"no_such_key": 1}, tag="bad")
+    for p, message in ((other, "submit it there"), (invalid, "no_such_key")):
+        before = sorted(p.parent.iterdir())
+        r = runner.invoke(app, ["submit", str(p), "--rep", "2"])
+        assert r.exit_code == 2 and message in r.output, r.output
+        assert sorted(p.parent.iterdir()) == before
+    assert slurm() == []
+    assert runner.invoke(app, ["submit", str(other), "--rep", "-1"]).exit_code == 2
 
 
 # -------------------------------------------------------------------------------------------------- the wrapper side

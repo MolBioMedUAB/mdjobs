@@ -72,6 +72,7 @@ mdjobs build job.yaml               # writes the job directory
 mdjobs submit job.yaml --smoke      # tiny version of every stage, in <workdir>/dryrun
 mdjobs submit job.yaml              # the real run
 mdjobs submit job.yaml --chain 4    # four jobs, each starting when the previous one ends
+mdjobs submit job.yaml --rep 3      # replica 3 of the same job: writes job_rep3.yaml and submits it
 mdjobs status ~/md                  # all job directories below ~/md
 mdjobs clone job.yaml --replica 2-3 # writes job_rep2.yaml, job_rep3.yaml
 ```
@@ -88,7 +89,7 @@ start any engine outside `mdjobs run` and `mdjobs analyse`.
 |---|---|
 | `validate JOB.yaml` | schema, files, residue ranges, engine availability on the machine, stage list. Exit 2 on any error. |
 | `build JOB.yaml [--force] [--clear-stale]` | validates, then writes the job directory. |
-| `submit JOB.yaml\|DIR [--chain N] [--smoke] [--print]` | `sbatch`. With a YAML file it validates and builds first, **also with `--print`**. With a directory it submits what is there. Refuses while jobs of that directory are queued or running. |
+| `submit JOB.yaml\|DIR [-r N] [--chain N] [--smoke] [--print]` | `sbatch`. With a YAML file it validates and builds first, **also with `--print`**. With a directory it submits what is there. Refuses while jobs of that directory are queued or running. `-r N` / `--rep N` submits another replica of a YAML file (below). |
 | `status [DIR\|JOB.yaml ...] [--json]` | job, method, machine, state, stage, progress (ns), last exit code, SLURM state, age. Without arguments it searches the current folder (four levels deep). |
 | `run DIR [--smoke] [--allow-config-change]` | the job side: runs the stages. `submit.sbatch` calls it; you can also call it by hand. |
 | `clone JOB.yaml --replica 2\|2-4\|2,5` | copies of the YAML with another `replica:` and a `_repN` name suffix. Needs `{replica}` in `workdir`. Never overwrites. |
@@ -96,6 +97,25 @@ start any engine outside `mdjobs run` and `mdjobs analyse`.
 | `methods [--all]` | registered methods, versions, engines, example files. |
 | `analyse ...`, `convert ...` | see [analysis and conversion](analysis.md). |
 | `dev new-method`, `dev yaml-reference` | see [architecture](architecture.md). |
+
+### Another replica: `submit --rep N`
+
+`mdjobs submit job.yaml --rep 3` (or `-r 3`) writes `job_rep3.yaml` next to `job.yaml`, exactly as
+`mdjobs clone job.yaml --replica 3` does (`replica:` changed, `_rep3` name suffix, comments kept), and submits that file. The
+job directory, its `job.yaml` and `job.resolved.yaml`, and the seeds are therefore those of replica 3. It works with
+`--chain`, `--smoke` and `--print` (`--print` submits nothing, but writes the file and builds, as `submit` with a YAML always
+does).
+
+- If `job.yaml` already is replica N, it is submitted itself and no file is written.
+- `workdir` must contain `{replica}`, so that two replicas never share a directory.
+- An existing `job_rep3.yaml` is used if it is exactly the copy that would be written (so the smoke run and the real run can
+  both use `--rep 3`). If it differs (you edited it, or `job.yaml` since), nothing is overwritten and the command stops: submit
+  `job_rep3.yaml` itself, or move it away to make it again.
+- A job file that fails validation, or names another machine, leaves no `job_rep3.yaml` behind.
+- Only job files you keep outside the job directories: a built job directory, or the `job.yaml` inside one, is refused for
+  another replica.
+- Only `replica:` and the name change. Other values follow the replica only where you wrote `{replica}`; in an `opes` job, a
+  number in `prod.seed` would give every replica the same production seed, so leave it at `auto`.
 
 ## 5. The job directory
 

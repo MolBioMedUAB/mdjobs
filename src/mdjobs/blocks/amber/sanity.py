@@ -15,7 +15,7 @@ def numerical_problem(out_text: str) -> bool:
 
 
 def overflow_lines(out_text: str) -> list[tuple[int, str]]:
-    return [(i, line) for i, line in enumerate(out_text.splitlines(), 1) if OVERFLOW in line]
+    return [(i, line) for i, line in enumerate(out_text.splitlines(), 1) if OVERFLOW in line and not line.startswith("|")]
 
 
 def density_range(out_text: str) -> tuple[float, float] | None:

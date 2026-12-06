@@ -189,7 +189,7 @@ class PmemdRun:
         if not mdin.is_file() or not is_md(mdin.read_text()):
             return False
         out = ctx.path(f"{self.name}.out")
-        if _nonempty(out) and sanity.OVERFLOW in out.read_text(errors="replace"):
+        if _nonempty(out) and sanity.overflow_lines(out.read_text(errors="replace")):
             log.watch(f"{self.name}: overflowed fields (****) in {self.name}.out: stopping the engine")
             return True
         return False

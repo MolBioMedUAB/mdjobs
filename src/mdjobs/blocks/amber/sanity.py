@@ -8,6 +8,8 @@ import re
 BOX_MESSAGE = "Periodic box dimensions have changed too much"
 OVERFLOW = "****"
 _NUMERICAL = re.compile(r"[^A-Za-z]NaN[^A-Za-z]|vlimit exceeded")
+# pmemd prints the step count of the averages block in a field too narrow for long stages: not a blow-up
+_WIDE_STEP_COUNT = re.compile(r"\s*A V E R A G E S +O V E R +\*+ +S T E P S\s*")
 
 
 def numerical_problem(out_text: str) -> bool:
@@ -15,7 +17,11 @@ def numerical_problem(out_text: str) -> bool:
 
 
 def overflow_lines(out_text: str) -> list[tuple[int, str]]:
-    return [(i, line) for i, line in enumerate(out_text.splitlines(), 1) if OVERFLOW in line and not line.startswith("|")]
+    return [
+        (i, line)
+        for i, line in enumerate(out_text.splitlines(), 1)
+        if OVERFLOW in line and not line.startswith("|") and not _WIDE_STEP_COUNT.fullmatch(line)
+    ]
 
 
 def density_range(out_text: str) -> tuple[float, float] | None:

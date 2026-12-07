@@ -238,3 +238,9 @@ def test_amber_home_may_contain_variables(monkeypatch):
     monkeypatch.setenv("MDJ_SOFT", "/soft")
     a = adapter(amber_home="$MDJ_SOFT/amber24")
     assert a.command("gpu") == ["/soft/amber24/bin/pmemd.cuda"] and a.env() == {"AMBERHOME": "/soft/amber24"}
+
+
+def test_overflow_ignores_header_and_step_count_lines() -> None:
+    harmless = "| Initial total potential statistics: VmaxP = ********\n      A V E R A G E S   O V E R ******* S T E P S\n"
+    assert sanity.overflow_lines(harmless) == []
+    assert sanity.overflow_lines(harmless + " EPtot      = **************\n") == [(3, " EPtot      = **************")]
